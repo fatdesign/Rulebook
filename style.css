@@ -3140,3 +3140,425 @@ th {
   color: var(--text-main);
   border-color: var(--border-dark);
 }
+
+/* ── PLAYBOOK TAB (Multi-User Live Cockpit) ────────── */
+.playbook-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.playbook-title {
+  margin: 0;
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.playbook-title i {
+  color: var(--accent-color);
+}
+.playbook-subtitle {
+  margin: 5px 0 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.playbook-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  min-height: 44px;
+}
+.playbook-session-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border-left: 4px solid var(--accent-color);
+}
+.playbook-session-banner.session-active {
+  border-left-color: var(--success);
+}
+.playbook-session-banner.session-caution {
+  border-left-color: #f59e0b;
+}
+.playbook-session-banner.session-blocked {
+  border-left-color: var(--danger);
+}
+.playbook-session-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.playbook-session-badge {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.playbook-session-name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-main);
+}
+.playbook-session-hint {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.playbook-session-right {
+  text-align: right;
+}
+.playbook-live-clock {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+.playbook-live-tz {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.playbook-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .playbook-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.playbook-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.playbook-card {
+  padding: 18px;
+}
+.playbook-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.playbook-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.playbook-sm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 0.82rem;
+}
+.playbook-mini-btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-weight: 700;
+}
+.playbook-selector-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.playbook-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.playbook-select {
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 44px;
+  background: var(--input-bg);
+  color: var(--input-text);
+  border: 1px solid var(--border-light);
+  border-radius: var(--panel-radius, 8px);
+  font: inherit;
+}
+.playbook-empty-state {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.playbook-empty-state i {
+  font-size: 2rem;
+  color: var(--accent-color);
+  opacity: 0.8;
+}
+.playbook-rules-display {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  background: var(--input-bg);
+  border: 1px solid var(--border-light);
+  border-radius: var(--panel-radius, 8px);
+  padding: 14px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.playbook-go-status {
+  padding: 10px 14px;
+  border-radius: var(--panel-radius, 8px);
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 12px;
+  border: 1px solid var(--border-light);
+  text-align: center;
+}
+.playbook-go-status.status-wait {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.playbook-go-status.status-ready {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: var(--success);
+  color: var(--success);
+}
+.playbook-go-status.status-empty {
+  background: transparent;
+  color: var(--text-muted);
+}
+.playbook-checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.playbook-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--panel-radius, 8px);
+  border: 1px solid var(--border-light);
+  background: var(--input-bg);
+  cursor: pointer;
+}
+.playbook-check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--success);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.playbook-check-row label {
+  flex: 1;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.playbook-check-row.checked {
+  border-color: var(--success);
+  opacity: 0.85;
+}
+.playbook-check-row.checked label {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.playbook-r-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.playbook-metric-lbl {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.playbook-r-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.playbook-r-limits {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.playbook-r-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-light);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.playbook-r-bar-fill,
+.playbook-milestone-fill {
+  height: 100%;
+  width: 50%;
+  background: var(--accent-color);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.playbook-limit-alert {
+  padding: 10px 12px;
+  border-radius: var(--panel-radius, 8px);
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  border: 1px solid var(--danger);
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--danger);
+}
+.playbook-limit-alert.alert-cap {
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--success);
+}
+.playbook-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.playbook-r-btn {
+  padding: 9px 6px;
+  min-height: 40px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.playbook-r-btn.btn-loss {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.playbook-r-btn.btn-win {
+  border-color: var(--success);
+  color: var(--success);
+}
+.playbook-session-counters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.playbook-counter-box {
+  padding: 10px 12px;
+  border-radius: var(--panel-radius, 8px);
+  background: var(--input-bg);
+  border: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.playbook-counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.playbook-counter-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.playbook-cooldown-box {
+  padding: 12px;
+  border-radius: var(--panel-radius, 8px);
+  background: var(--input-bg);
+  border: 1px solid var(--border-light);
+  margin-bottom: 12px;
+}
+.playbook-cooldown-box.cooldown-active {
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.1);
+}
+.playbook-cooldown-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.playbook-cooldown-display {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.playbook-cooldown-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.playbook-settings-details {
+  border-top: 1px solid var(--border-light);
+  padding-top: 10px;
+}
+.playbook-settings-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+.playbook-settings-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.playbook-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.playbook-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.playbook-field label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.playbook-field input {
+  padding: 8px 10px;
+  min-height: 40px;
+  background: var(--input-bg);
+  color: var(--input-text);
+  border: 1px solid var(--border-light);
+  border-radius: var(--panel-radius, 6px);
+  font: inherit;
+}
+.playbook-milestone-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.playbook-milestone-pct {
+  font-weight: 700;
+  color: var(--accent-color);
+}
+#tab-playbook :where(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}

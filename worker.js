@@ -355,6 +355,13 @@ export default {
           ).first();
         } catch (e) {}
 
+        let profitLimitActive = { c: 0 };
+        try {
+          profitLimitActive = await env.DB.prepare(
+            "SELECT COUNT(*) AS c FROM user_settings WHERE daily_profit_limit_active = 1",
+          ).first();
+        } catch (e) {}
+
         let aiCoachTotal = { c: 0 };
         try {
           aiCoachTotal = await env.DB.prepare(
@@ -382,6 +389,7 @@ export default {
             community_posts_total: communityPostsTotal.c,
             community_posts_7d: communityPosts7d.c,
             kill_switch_active_accounts: killSwitchActive.c,
+            daily_profit_limit_active_accounts: profitLimitActive.c,
             ai_coach_analyses_total: aiCoachTotal.c,
             weekly_reports_total: weeklyReportsTotal.c,
           }),
@@ -2702,24 +2710,37 @@ WICHTIGE REGELN:
           CREATE TABLE IF NOT EXISTS user_settings (
             license_key TEXT PRIMARY KEY,
             kill_switch_active INTEGER DEFAULT 0,
-            max_daily_loss REAL DEFAULT 0
+            max_daily_loss REAL DEFAULT 0,
+            daily_profit_limit_active INTEGER DEFAULT 0,
+            daily_profit_limit REAL DEFAULT 0
           )
         `,
         ).run();
 
+        try {
+          await env.DB.prepare("ALTER TABLE user_settings ADD COLUMN daily_profit_limit_active INTEGER DEFAULT 0").run();
+        } catch (e) {}
+        try {
+          await env.DB.prepare("ALTER TABLE user_settings ADD COLUMN daily_profit_limit REAL DEFAULT 0").run();
+        } catch (e) {}
+
         await env.DB.prepare(
           `
-          INSERT INTO user_settings (license_key, kill_switch_active, max_daily_loss)
-          VALUES (?, ?, ?)
+          INSERT INTO user_settings (license_key, kill_switch_active, max_daily_loss, daily_profit_limit_active, daily_profit_limit)
+          VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(license_key) DO UPDATE SET
             kill_switch_active=excluded.kill_switch_active,
-            max_daily_loss=excluded.max_daily_loss
+            max_daily_loss=excluded.max_daily_loss,
+            daily_profit_limit_active=excluded.daily_profit_limit_active,
+            daily_profit_limit=excluded.daily_profit_limit
         `,
         )
           .bind(
             db_key,
             body.kill_switch_active ? 1 : 0,
             body.max_daily_loss || 0,
+            body.daily_profit_limit_active ? 1 : 0,
+            body.daily_profit_limit || 0,
           )
           .run();
 
@@ -3173,12 +3194,21 @@ WICHTIGE REGELN:
               CREATE TABLE IF NOT EXISTS user_settings (
                 license_key TEXT PRIMARY KEY,
                 kill_switch_active INTEGER DEFAULT 0,
-                max_daily_loss REAL DEFAULT 0
+                max_daily_loss REAL DEFAULT 0,
+                daily_profit_limit_active INTEGER DEFAULT 0,
+                daily_profit_limit REAL DEFAULT 0
               )
             `,
           ).run();
+          try {
+            await env.DB.prepare("ALTER TABLE user_settings ADD COLUMN daily_profit_limit_active INTEGER DEFAULT 0").run();
+          } catch (e) {}
+          try {
+            await env.DB.prepare("ALTER TABLE user_settings ADD COLUMN daily_profit_limit REAL DEFAULT 0").run();
+          } catch (e) {}
+
           const res = await env.DB.prepare(
-            "SELECT kill_switch_active, max_daily_loss FROM user_settings WHERE license_key = ?",
+            "SELECT kill_switch_active, max_daily_loss, daily_profit_limit_active, daily_profit_limit FROM user_settings WHERE license_key = ?",
           )
             .bind(db_key)
             .first();
@@ -3187,6 +3217,8 @@ WICHTIGE REGELN:
               res || {
                 kill_switch_active: 0,
                 max_daily_loss: 0,
+                daily_profit_limit_active: 0,
+                daily_profit_limit: 0,
               },
             ),
             { headers: corsHeaders },

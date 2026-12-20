@@ -287,6 +287,10 @@
                   >Dashboard</span
                 >
               </a>
+              <a href="#" class="sidebar-nav-item" data-tab="tab-playbook">
+                <i class="ph ph-book-open-text"></i>
+                <span class="nav-text" data-i18n="nav_playbook">Playbook</span>
+              </a>
               <a href="#" class="sidebar-nav-item" data-tab="tab-journal">
                 <i class="ph ph-calendar"></i>
                 <span class="nav-text" data-i18n="nav_journal">Journal</span>
@@ -910,7 +914,7 @@
                       </div>
                     </div>
 
-                    <!-- Tilt-Meter & Kill-Switch -->
+                    <!-- Risk Guards: Kill-Switch & Daily Profit Limit -->
                     <div
                       class="glass-panel"
                       style="
@@ -921,6 +925,7 @@
                         margin-bottom: 0;
                       "
                     >
+                      <!-- Kill-Switch (Daily Loss Guard) -->
                       <div>
                         <h3 style="color: #f59e0b; margin-bottom: 5px">
                           <i class="ph ph-shield-check"></i>
@@ -961,17 +966,63 @@
                             />
                           </div>
                         </div>
+                      </div>
 
-                        <div style="margin-top: 15px;">
-                          <button
-                            id="kill-switch-save"
-                            class="secondary-btn"
-                            style="padding: 5px 10px; font-size: 0.8rem"
-                            data-i18n="save_btn"
+                      <div style="border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));"></div>
+
+                      <!-- Tagesprofit-Limit (Profit-Lock Guard) -->
+                      <div>
+                        <h3 style="color: #10b981; margin-bottom: 5px">
+                          <i class="ph ph-trophy"></i>
+                          <span data-i18n="profitlimit_title">Tagesprofit-Limit</span>
+                        </h3>
+                        <p
+                          style="
+                            font-size: 0.85rem;
+                            color: var(--text-muted);
+                            margin-bottom: 10px;
+                          "
+                          data-i18n="profitlimit_sub"
+                        >
+                          EA sichert Gewinne & blockiert Trades bei Tagesziel
+                        </p>
+                        <div
+                          style="display: flex; align-items: center; gap: 15px"
+                        >
+                          <label class="switch">
+                            <input type="checkbox" id="profit-limit-toggle" />
+                            <span class="slider round"></span>
+                          </label>
+                          <div
+                            style="display: flex; align-items: center; gap: 5px"
                           >
-                            Save
-                          </button>
+                            <span
+                              style="font-size: 0.9rem"
+                              data-i18n="profit_limit_lbl"
+                              >Ziel: €</span
+                            >
+                            <input
+                              type="number"
+                              id="profit-limit-val"
+                              class="profile-select"
+                              style="width: 80px; padding: 5px"
+                              value="300"
+                              min="0"
+                            />
+                          </div>
                         </div>
+                      </div>
+
+                      <div style="margin-top: 5px;">
+                        <button
+                          id="kill-switch-save"
+                          class="secondary-btn"
+                          style="padding: 6px 14px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px;"
+                          data-i18n="save_btn"
+                        >
+                          <i class="ph ph-floppy-disk"></i>
+                          <span>Save Settings</span>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -2060,6 +2111,255 @@
 
                 <div id="prop-challenges-container" class="dashboard-grid">
                   <!-- Dynamic Prop Challenges will be rendered here by JS -->
+                </div>
+              </div>
+
+              <!-- TAB: PLAYBOOK (Multi-User Default Clean Cockpit) -->
+              <div id="tab-playbook" class="tab-content">
+                <div class="playbook-header">
+                  <div>
+                    <h2 class="playbook-title">
+                      <i class="ph ph-book-open-text" aria-hidden="true"></i>
+                      <span data-i18n="playbook_title">Trading Playbook &amp; Live Cockpit</span>
+                    </h2>
+                    <p class="playbook-subtitle" data-i18n="playbook_sub">
+                      Dein persönliches Regelwerk, Pre-Trade-Checkliste, Session-Ampel &amp; Tages-Risikokontrolle.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="playbook-new-strategy-btn"
+                    class="primary-btn playbook-new-btn"
+                  >
+                    <i class="ph ph-plus" aria-hidden="true"></i>
+                    <span data-i18n="playbook_new_btn">+ Neues Playbook</span>
+                  </button>
+                </div>
+
+                <!-- Live Session Status Banner -->
+                <div class="glass-panel playbook-session-banner" id="playbook-session-banner" role="status" aria-live="polite">
+                  <div class="playbook-session-left">
+                    <span id="playbook-session-badge" class="playbook-session-badge">●</span>
+                    <div>
+                      <div id="playbook-session-name" class="playbook-session-name">--</div>
+                      <div id="playbook-session-hint" class="playbook-session-hint">--</div>
+                    </div>
+                  </div>
+                  <div class="playbook-session-right">
+                    <div id="playbook-live-clock" class="playbook-live-clock">--:--:--</div>
+                    <div id="playbook-live-tz" class="playbook-live-tz">Local Time</div>
+                  </div>
+                </div>
+
+                <!-- Main 2-Column Cockpit Grid -->
+                <div class="playbook-grid">
+                  <!-- Left Column: Active Playbook & Interactive Checklist -->
+                  <div class="playbook-col">
+                    <!-- Active Playbook Selector + Rules -->
+                    <div class="glass-panel playbook-card">
+                      <div class="playbook-card-head">
+                        <h3>
+                          <i class="ph ph-compass" aria-hidden="true"></i>
+                          <span data-i18n="playbook_active_title">Aktives Playbook</span>
+                        </h3>
+                        <div class="playbook-card-actions" id="playbook-active-actions" style="display: none;">
+                          <button type="button" id="playbook-edit-active-btn" class="secondary-btn playbook-sm-btn">
+                            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+                            <span data-i18n="playbook_edit_btn">Bearbeiten</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div id="playbook-selector-wrap" class="playbook-selector-wrap">
+                        <label for="playbook-strategy-select" class="playbook-label" data-i18n="playbook_select_lbl">
+                          Strategie auswählen
+                        </label>
+                        <select id="playbook-strategy-select" class="playbook-select"></select>
+                      </div>
+
+                      <div id="playbook-empty-state" class="playbook-empty-state hidden">
+                        <i class="ph ph-book-open-text" aria-hidden="true"></i>
+                        <p data-i18n="playbook_empty_msg">
+                          Noch kein Playbook angelegt. Erstelle deine erste Strategie inklusive Checkliste, um dein persönliches Cockpit zu starten.
+                        </p>
+                        <button type="button" id="playbook-empty-create-btn" class="primary-btn">
+                          <i class="ph ph-plus" aria-hidden="true"></i>
+                          <span data-i18n="playbook_create_first">+ Erstes Playbook erstellen</span>
+                        </button>
+                      </div>
+
+                      <div id="playbook-rules-display" class="playbook-rules-display hidden"></div>
+                    </div>
+
+                    <!-- Interactive Pre-Trade Checklist -->
+                    <div class="glass-panel playbook-card">
+                      <div class="playbook-card-head">
+                        <h3>
+                          <i class="ph ph-check-square" aria-hidden="true"></i>
+                          <span data-i18n="playbook_checklist_title">Pre-Trade Checkliste</span>
+                        </h3>
+                        <button type="button" id="playbook-checklist-reset-btn" class="secondary-btn playbook-sm-btn">
+                          <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+                          <span data-i18n="playbook_reset_btn">Reset</span>
+                        </button>
+                      </div>
+
+                      <div id="playbook-go-status" class="playbook-go-status status-wait" role="status" aria-live="polite">
+                        --
+                      </div>
+
+                      <div id="playbook-checklist-items" class="playbook-checklist-items">
+                        <!-- Dynamically rendered checkboxes from active strategy -->
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Column: Daily Risk Cockpit, Cooldown & Milestone -->
+                  <div class="playbook-col">
+                    <!-- Daily R-Budget & Session Counter -->
+                    <div class="glass-panel playbook-card">
+                      <div class="playbook-card-head">
+                        <h3>
+                          <i class="ph ph-shield-check" aria-hidden="true"></i>
+                          <span data-i18n="playbook_risk_title">Tages-Disziplin &amp; R-Limit</span>
+                        </h3>
+                        <button type="button" id="playbook-day-reset-btn" class="secondary-btn playbook-sm-btn">
+                          <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
+                          <span data-i18n="playbook_reset_day_btn">Tag zurücksetzen</span>
+                        </button>
+                      </div>
+
+                      <div class="playbook-r-summary">
+                        <div>
+                          <span class="playbook-metric-lbl" data-i18n="playbook_today_r">Heute (R)</span>
+                          <div id="playbook-r-value" class="playbook-r-value">0.00 R</div>
+                        </div>
+                        <div class="playbook-r-limits">
+                          <span id="playbook-r-limit-text">Stop: -3.0 R | Cap: +3.0 R</span>
+                          <span id="playbook-risk-pct-text">Risk/Trade: 0.5%</span>
+                        </div>
+                      </div>
+
+                      <div class="playbook-r-bar-track" aria-hidden="true">
+                        <div id="playbook-r-bar-fill" class="playbook-r-bar-fill"></div>
+                      </div>
+
+                      <div id="playbook-limit-alert" class="playbook-limit-alert hidden" role="alert"></div>
+
+                      <div class="playbook-quick-actions">
+                        <button type="button" class="secondary-btn playbook-r-btn btn-loss" data-r-delta="-1">
+                          -1 R (Loss)
+                        </button>
+                        <button type="button" class="secondary-btn playbook-r-btn" data-r-delta="0">
+                          0 R (BE)
+                        </button>
+                        <button type="button" class="secondary-btn playbook-r-btn btn-win" data-r-delta="1">
+                          +1 R
+                        </button>
+                        <button type="button" class="secondary-btn playbook-r-btn btn-win" data-r-delta="2">
+                          +2 R
+                        </button>
+                      </div>
+
+                      <!-- Session Trade Counters -->
+                      <div class="playbook-session-counters">
+                        <div class="playbook-counter-box">
+                          <span class="playbook-metric-lbl">London Trades</span>
+                          <div class="playbook-counter-row">
+                            <button type="button" class="secondary-btn playbook-mini-btn" id="pb-ldn-dec" aria-label="Decrease London trades">-</button>
+                            <span id="pb-ldn-count" class="playbook-counter-val">0 / 3</span>
+                            <button type="button" class="secondary-btn playbook-mini-btn" id="pb-ldn-inc" aria-label="Increase London trades">+</button>
+                          </div>
+                        </div>
+                        <div class="playbook-counter-box">
+                          <span class="playbook-metric-lbl">New York Trades</span>
+                          <div class="playbook-counter-row">
+                            <button type="button" class="secondary-btn playbook-mini-btn" id="pb-ny-dec" aria-label="Decrease New York trades">-</button>
+                            <span id="pb-ny-count" class="playbook-counter-val">0 / 3</span>
+                            <button type="button" class="secondary-btn playbook-mini-btn" id="pb-ny-inc" aria-label="Increase New York trades">+</button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Loss Cooldown Timer -->
+                      <div class="playbook-cooldown-box" id="playbook-cooldown-box">
+                        <div class="playbook-cooldown-head">
+                          <span class="playbook-metric-lbl">
+                            <i class="ph ph-timer" aria-hidden="true"></i>
+                            <span data-i18n="playbook_cooldown_title">Loss Cooldown Timer</span>
+                          </span>
+                          <span id="playbook-cooldown-display" class="playbook-cooldown-display">00:00</span>
+                        </div>
+                        <div class="playbook-cooldown-actions">
+                          <button type="button" id="playbook-cooldown-start-btn" class="secondary-btn playbook-sm-btn">
+                            <i class="ph ph-play" aria-hidden="true"></i>
+                            <span id="playbook-cooldown-start-lbl">Cooldown starten</span>
+                          </button>
+                          <button type="button" id="playbook-cooldown-stop-btn" class="secondary-btn playbook-sm-btn">
+                            <i class="ph ph-stop" aria-hidden="true"></i>
+                            <span data-i18n="playbook_stop_btn">Stop</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Personal Settings Disclosure -->
+                      <details class="playbook-settings-details">
+                        <summary data-i18n="playbook_settings_toggle">⚙ Persönliche Limits &amp; Einstellungen anpassen</summary>
+                        <form id="playbook-settings-form" class="playbook-settings-form">
+                          <div class="playbook-settings-grid">
+                            <div class="playbook-field">
+                              <label for="pb-set-risk" data-i18n="playbook_set_risk">Risiko / Trade (%)</label>
+                              <input type="number" id="pb-set-risk" name="riskPct" step="0.05" min="0.05" max="10" required />
+                            </div>
+                            <div class="playbook-field">
+                              <label for="pb-set-loss" data-i18n="playbook_set_loss">Max Tagesverlust (R)</label>
+                              <input type="number" id="pb-set-loss" name="maxLossR" step="0.5" min="0.5" max="20" required />
+                            </div>
+                            <div class="playbook-field">
+                              <label for="pb-set-profit" data-i18n="playbook_set_profit">Tagesgewinn-Cap (R)</label>
+                              <input type="number" id="pb-set-profit" name="maxProfitR" step="0.5" min="0.5" max="30" required />
+                            </div>
+                            <div class="playbook-field">
+                              <label for="pb-set-maxtrades" data-i18n="playbook_set_maxtrades">Max Trades / Session</label>
+                              <input type="number" id="pb-set-maxtrades" name="maxTradesSession" step="1" min="1" max="20" required />
+                            </div>
+                            <div class="playbook-field">
+                              <label for="pb-set-cooldown" data-i18n="playbook_set_cooldown">Cooldown (Min)</label>
+                              <input type="number" id="pb-set-cooldown" name="cooldownMin" step="1" min="1" max="120" required />
+                            </div>
+                            <div class="playbook-field">
+                              <label for="pb-set-goal-target" data-i18n="playbook_set_goal_target">Backtest-Ziel (Trades)</label>
+                              <input type="number" id="pb-set-goal-target" name="goalTarget" step="10" min="10" max="1000" required />
+                            </div>
+                          </div>
+                          <button type="submit" class="primary-btn playbook-sm-btn" data-i18n="playbook_save_settings">
+                            Einstellungen speichern
+                          </button>
+                        </form>
+                      </details>
+                    </div>
+
+                    <!-- Personal Milestone / Backtest Progress -->
+                    <div class="glass-panel playbook-card">
+                      <div class="playbook-card-head">
+                        <h3>
+                          <i class="ph ph-flag-checkered" aria-hidden="true"></i>
+                          <span data-i18n="playbook_milestone_title">Backtest &amp; Meilenstein-Tracker</span>
+                        </h3>
+                        <span id="playbook-milestone-pct" class="playbook-milestone-pct">0%</span>
+                      </div>
+                      <div class="playbook-milestone-row">
+                        <span id="playbook-milestone-label" class="playbook-metric-lbl">0 / 100 Trades</span>
+                        <div class="playbook-counter-row">
+                          <button type="button" class="secondary-btn playbook-mini-btn" id="pb-goal-dec" aria-label="Decrease backtest count">-</button>
+                          <button type="button" class="secondary-btn playbook-mini-btn" id="pb-goal-inc" aria-label="Increase backtest count">+</button>
+                        </div>
+                      </div>
+                      <div class="playbook-r-bar-track" aria-hidden="true">
+                        <div id="playbook-milestone-fill" class="playbook-milestone-fill"></div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 

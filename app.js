@@ -50,6 +50,7 @@ const i18n = {
     ai_loading: "Konsultiere den KI Coach...",
     tilt_sub: "Revenge Trades (< 15 mins nach Verlust)",
     killswitch_sub: "EA blockiert Trades bei Tagesverlust-Limit",
+    profitlimit_sub: "EA sichert Gewinne & blockiert Trades bei Tagesziel",
     heatmap_sub: "Wann verdienst du am meisten?",
     news_corr_title: "News-Korrelation",
     news_corr_warning: "⚠️ Du verlierst {pct}% der Trades, die du innerhalb von 30 Min. vor High-Impact-News eröffnest ({count} solcher Trades erfasst) — deine Winrate liegt insgesamt bei {overall}%.",
@@ -108,6 +109,8 @@ const i18n = {
     heatmap_title: "Profit Heatmap",
     tilt_title: "Tilt-Meter",
     killswitch_title: "Kill-Switch",
+    profitlimit_title: "Tagesprofit-Limit",
+    profit_limit_lbl: "Ziel: ",
     trades_title: "Letzte Trades & Tags",
     th_symbol: "Symbol",
     th_side: "Seite",
@@ -137,6 +140,31 @@ const i18n = {
     kpi_avg_win_loss: "Ø Gewinn / Verlust",
     ticker_title: "Markt Ticker",
     nav_dashboard: "Dashboard",
+    nav_playbook: "Playbook",
+    playbook_title: "Trading Playbook & Live Cockpit",
+    playbook_sub: "Dein persönliches Regelwerk, Pre-Trade-Checkliste, Session-Ampel & Tages-Risikokontrolle.",
+    playbook_new_btn: "+ Neues Playbook",
+    playbook_active_title: "Aktives Playbook",
+    playbook_edit_btn: "Bearbeiten",
+    playbook_select_lbl: "Strategie auswählen",
+    playbook_empty_msg: "Noch kein Playbook angelegt. Erstelle deine erste Strategie inklusive Checkliste, um dein persönliches Cockpit zu starten.",
+    playbook_create_first: "+ Erstes Playbook erstellen",
+    playbook_checklist_title: "Pre-Trade Checkliste",
+    playbook_reset_btn: "Reset",
+    playbook_risk_title: "Tages-Disziplin & R-Limit",
+    playbook_reset_day_btn: "Tag zurücksetzen",
+    playbook_today_r: "Heute (R)",
+    playbook_cooldown_title: "Loss Cooldown Timer",
+    playbook_stop_btn: "Stop",
+    playbook_settings_toggle: "⚙ Persönliche Limits & Einstellungen anpassen",
+    playbook_set_risk: "Risiko / Trade (%)",
+    playbook_set_loss: "Max Tagesverlust (R)",
+    playbook_set_profit: "Tagesgewinn-Cap (R)",
+    playbook_set_maxtrades: "Max Trades / Session",
+    playbook_set_cooldown: "Cooldown (Min)",
+    playbook_set_goal_target: "Backtest-Ziel (Trades)",
+    playbook_save_settings: "Einstellungen speichern",
+    playbook_milestone_title: "Backtest & Meilenstein-Tracker",
     nav_journal: "Journal",
     nav_trades: "Trades",
     nav_tags: "Trading-Analyse",
@@ -360,6 +388,7 @@ const i18n = {
     ai_loading: "Consulting the AI Coach...",
     tilt_sub: "Revenge Trades (< 15 mins after loss)",
     killswitch_sub: "EA blocks trades at daily loss limit",
+    profitlimit_sub: "EA locks profits & stops trading at daily target",
     heatmap_sub: "When do you earn the most?",
     news_corr_title: "News Correlation",
     news_corr_warning: "⚠️ You lose {pct}% of trades opened within 30 min before High-Impact news ({count} such trades tracked) - your overall win rate is {overall}%.",
@@ -418,6 +447,8 @@ const i18n = {
     heatmap_title: "Profit Heatmap",
     tilt_title: "Tilt-Meter",
     killswitch_title: "Kill-Switch",
+    profitlimit_title: "Daily Profit Target",
+    profit_limit_lbl: "Target: ",
     trades_title: "Recent Trades & Tags",
     th_symbol: "Symbol",
     th_side: "Side",
@@ -447,6 +478,31 @@ const i18n = {
     kpi_avg_win_loss: "Avg Win / Loss",
     ticker_title: "Market Ticker",
     nav_dashboard: "Dashboard",
+    nav_playbook: "Playbook",
+    playbook_title: "Trading Playbook & Live Cockpit",
+    playbook_sub: "Your personal rulebook, pre-trade checklist, live session status & daily risk discipline.",
+    playbook_new_btn: "+ New Playbook",
+    playbook_active_title: "Active Playbook",
+    playbook_edit_btn: "Edit",
+    playbook_select_lbl: "Select Strategy",
+    playbook_empty_msg: "No playbook created yet. Create your first strategy with checklist rules to activate your personal cockpit.",
+    playbook_create_first: "+ Create First Playbook",
+    playbook_checklist_title: "Pre-Trade Checklist",
+    playbook_reset_btn: "Reset",
+    playbook_risk_title: "Daily Discipline & R-Limit",
+    playbook_reset_day_btn: "Reset Day",
+    playbook_today_r: "Today (R)",
+    playbook_cooldown_title: "Loss Cooldown Timer",
+    playbook_stop_btn: "Stop",
+    playbook_settings_toggle: "⚙ Customize Personal Limits & Settings",
+    playbook_set_risk: "Risk / Trade (%)",
+    playbook_set_loss: "Max Daily Loss (R)",
+    playbook_set_profit: "Daily Profit Cap (R)",
+    playbook_set_maxtrades: "Max Trades / Session",
+    playbook_set_cooldown: "Cooldown (Min)",
+    playbook_set_goal_target: "Backtest Goal (Trades)",
+    playbook_save_settings: "Save Settings",
+    playbook_milestone_title: "Backtest & Milestone Tracker",
     nav_journal: "Journal",
     nav_trades: "Trades",
     nav_tags: "Error Analysis",
@@ -670,6 +726,7 @@ const i18n = {
     ai_loading: "Consultando al Coach IA...",
     tilt_sub: "Operaciones de Revancha (< 15 mins post-pérdida)",
     killswitch_sub: "El EA bloquea trades al llegar al límite diario",
+    profitlimit_sub: "El EA asegura ganancias y bloquea trades al objetivo diario",
     heatmap_sub: "¿Cuándo ganas más?",
     news_corr_title: "Correlación de Noticias",
     news_corr_warning: "⚠️ Pierdes el {pct}% de las operaciones abiertas en los 30 min. previos a noticias de Alto Impacto ({count} operaciones registradas) — tu winrate general es {overall}%.",
@@ -727,6 +784,8 @@ const i18n = {
     heatmap_title: "Mapa de Calor",
     tilt_title: "Medidor de Tilt",
     killswitch_title: "Kill-Switch",
+    profitlimit_title: "Límite de Beneficio Diario",
+    profit_limit_lbl: "Objetivo: ",
     trades_title: "Operaciones Recientes",
     th_symbol: "Símbolo",
     th_side: "Lado",
@@ -756,6 +815,31 @@ const i18n = {
     kpi_avg_win_loss: "Ganancia / Pérdida Prom.",
     ticker_title: "Mercado Ticker",
     nav_dashboard: "Panel",
+    nav_playbook: "Playbook",
+    playbook_title: "Playbook de Trading & Cockpit",
+    playbook_sub: "Tus reglas personales, checklist pre-trade, estado de sesión y control diario de riesgo.",
+    playbook_new_btn: "+ Nuevo Playbook",
+    playbook_active_title: "Playbook Activo",
+    playbook_edit_btn: "Editar",
+    playbook_select_lbl: "Seleccionar Estrategia",
+    playbook_empty_msg: "Aún no hay ningún playbook. Crea tu primera estrategia con checklist para activar tu cockpit.",
+    playbook_create_first: "+ Crear Primer Playbook",
+    playbook_checklist_title: "Checklist Pre-Trade",
+    playbook_reset_btn: "Reiniciar",
+    playbook_risk_title: "Disciplina Diaria & Límite R",
+    playbook_reset_day_btn: "Reiniciar Día",
+    playbook_today_r: "Hoy (R)",
+    playbook_cooldown_title: "Temporizador de Pausa",
+    playbook_stop_btn: "Detener",
+    playbook_settings_toggle: "⚙ Personalizar Límites y Ajustes",
+    playbook_set_risk: "Riesgo / Trade (%)",
+    playbook_set_loss: "Pérdida Máx. Diaria (R)",
+    playbook_set_profit: "Límite de Ganancia (R)",
+    playbook_set_maxtrades: "Máx. Trades / Sesión",
+    playbook_set_cooldown: "Pausa (Min)",
+    playbook_set_goal_target: "Meta de Backtest (Trades)",
+    playbook_save_settings: "Guardar Ajustes",
+    playbook_milestone_title: "Tracker de Backtest y Metas",
     nav_journal: "Diario",
     nav_trades: "Operaciones",
     nav_tags: "Análisis de Errores",
@@ -1036,6 +1120,8 @@ const i18n = {
     heatmap_title: "Kâr Isı Haritası",
     tilt_title: "Tilt Ölçer",
     killswitch_title: "Kill-Switch",
+    profitlimit_title: "Günlük Kâr Hedefi",
+    profit_limit_lbl: "Hedef: ",
     trades_title: "Son İşlemler & Etiketler",
     th_symbol: "Sembol",
     th_side: "Yön",
@@ -1065,6 +1151,31 @@ const i18n = {
     kpi_avg_win_loss: "Ort. Kazanç / Kayıp",
     ticker_title: "Piyasa Takipçisi",
     nav_dashboard: "Panel",
+    nav_playbook: "Playbook",
+    playbook_title: "Trading Playbook & Canlı Kokpit",
+    playbook_sub: "Kişisel kuralların, işlem öncesi kontrol listen, seans durumu ve günlük risk disiplinin.",
+    playbook_new_btn: "+ Yeni Playbook",
+    playbook_active_title: "Aktif Playbook",
+    playbook_edit_btn: "Düzenle",
+    playbook_select_lbl: "Strateji Seç",
+    playbook_empty_msg: "Henüz playbook yok. Kokpitini başlatmak için kontrol listeli ilk stratejini oluştur.",
+    playbook_create_first: "+ İlk Playbook'u Oluştur",
+    playbook_checklist_title: "İşlem Öncesi Kontrol Listesi",
+    playbook_reset_btn: "Sıfırla",
+    playbook_risk_title: "Günlük Disiplin & R Limiti",
+    playbook_reset_day_btn: "Günü Sıfırla",
+    playbook_today_r: "Bugün (R)",
+    playbook_cooldown_title: "Kayıp Bekleme Sayacı",
+    playbook_stop_btn: "Durdur",
+    playbook_settings_toggle: "⚙ Kişisel Limitleri & Ayarları Düzenle",
+    playbook_set_risk: "İşlem Başına Risk (%)",
+    playbook_set_loss: "Maks. Günlük Kayıp (R)",
+    playbook_set_profit: "Günlük Kâr Limiti (R)",
+    playbook_set_maxtrades: "Seans Başına Maks. İşlem",
+    playbook_set_cooldown: "Bekleme (Dk)",
+    playbook_set_goal_target: "Backtest Hedefi (İşlem)",
+    playbook_save_settings: "Ayarları Kaydet",
+    playbook_milestone_title: "Backtest & Hedef Takibi",
     nav_journal: "Günlük",
     nav_trades: "İşlemler",
     nav_tags: "Hata Analizi",
@@ -4207,6 +4318,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const ksLimit = document.getElementById("kill-switch-limit");
         if (ksToggle) ksToggle.checked = settings.kill_switch_active === 1;
         if (ksLimit) ksLimit.value = settings.max_daily_loss;
+
+        const plToggle = document.getElementById("profit-limit-toggle");
+        const plVal = document.getElementById("profit-limit-val");
+        if (plToggle) plToggle.checked = settings.daily_profit_limit_active === 1;
+        if (plVal) plVal.value = settings.daily_profit_limit !== undefined ? settings.daily_profit_limit : 300;
       }
     } catch (e) {
       console.error("Failed to load settings", e);
@@ -4308,6 +4424,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function saveSettings(key) {
     try {
+      const ksToggleEl = document.getElementById("kill-switch-toggle");
+      const ksLimitEl = document.getElementById("kill-switch-limit");
+      const plToggleEl = document.getElementById("profit-limit-toggle");
+      const plValEl = document.getElementById("profit-limit-val");
+
       await fetch(`${API_URL}?action=settings`, {
         method: "POST",
         headers: {
@@ -4316,10 +4437,12 @@ document.addEventListener("DOMContentLoaded", () => {
         },
         body: JSON.stringify({
           account_id: key,
-          kill_switch_active:
-            document.getElementById("kill-switch-toggle").checked,
+          kill_switch_active: ksToggleEl ? ksToggleEl.checked : false,
           max_daily_loss:
-            parseFloat(document.getElementById("kill-switch-limit").value) || 0,
+            ksLimitEl ? parseFloat(ksLimitEl.value) || 0 : 0,
+          daily_profit_limit_active: plToggleEl ? plToggleEl.checked : false,
+          daily_profit_limit:
+            plValEl ? parseFloat(plValEl.value) || 0 : 0,
         }),
       });
     } catch (e) {
@@ -4332,6 +4455,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const ksModal = document.getElementById("kill-switch-modal");
   const ksCancel = document.getElementById("modal-cancel-btn");
   const ksConfirm = document.getElementById("modal-confirm-btn");
+  const plToggle = document.getElementById("profit-limit-toggle");
+
+  if (plToggle) {
+    plToggle.addEventListener("change", () => {
+      saveSettings(localStorage.getItem("tm_license_key"));
+    });
+  }
 
   if (ksToggle && ksSaveBtn) {
     ksToggle.addEventListener("change", (e) => {
@@ -4688,6 +4818,9 @@ function renderStrategyCards() {
   // Add "+" button if there are any strategies already
   if (defs.length === 0) {
     container.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem;">No strategies defined yet. Click "+ NEW STRATEGY" to create your first system.</div>`;
+  }
+  if (typeof window.renderPlaybookTab === "function") {
+    window.renderPlaybookTab();
   }
 }
 
@@ -6139,6 +6272,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (tabId === "tab-psychology") {
         renderPsychologyLessons();
+      }
+      if (tabId === "tab-playbook" && typeof window.renderPlaybookTab === "function") {
+        window.renderPlaybookTab();
       }
       if (tabId === "tab-journal") {
         const key = localStorage.getItem("tm_license_key");
@@ -7936,4 +8072,544 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     true,
   );
+})();
+
+// ── PLAYBOOK TAB (Multi-User Default Clean Cockpit) ──────────────────────────
+(function initPlaybookCockpit() {
+  const DEFAULT_SETTINGS = {
+    riskPct: 0.5,
+    maxLossR: 3.0,
+    maxProfitR: 3.0,
+    maxTradesSession: 3,
+    cooldownMin: 10,
+    goalTarget: 100,
+  };
+
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function getUserScope() {
+    const email = localStorage.getItem("tm_master_email") || "";
+    const lic = localStorage.getItem("tm_license_key") || "";
+    return (email || lic || "guest").toLowerCase().replace(/[^a-z0-9_.-]/g, "_");
+  }
+
+  function getStorageKey() {
+    return `rb_playbook_v1_${getUserScope()}`;
+  }
+
+  function loadState() {
+    const today = getTodayKey();
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(getStorageKey()) || "null");
+    } catch (_) {
+      raw = null;
+    }
+    const base = {
+      selectedStrategyId: "",
+      settings: { ...DEFAULT_SETTINGS },
+      dayKey: today,
+      todayR: 0,
+      ldnTrades: 0,
+      nyTrades: 0,
+      checkedIds: {},
+      cooldownEndTs: 0,
+      goalCurrent: 0,
+    };
+    if (!raw || typeof raw !== "object") return base;
+    const merged = {
+      ...base,
+      ...raw,
+      settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
+      checkedIds: raw.checkedIds && typeof raw.checkedIds === "object" ? raw.checkedIds : {},
+    };
+    if (merged.dayKey !== today) {
+      merged.dayKey = today;
+      merged.todayR = 0;
+      merged.ldnTrades = 0;
+      merged.nyTrades = 0;
+      merged.checkedIds = {};
+    }
+    return merged;
+  }
+
+  function saveState(state) {
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function getLang() {
+    return localStorage.getItem("tm_lang") || "de";
+  }
+
+  function getBerlinClock() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Berlin",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const map = {};
+    parts.forEach((p) => {
+      map[p.type] = p.value;
+    });
+    const hour = parseInt(map.hour || "0", 10);
+    const minute = parseInt(map.minute || "0", 10);
+    const sec = map.second || "00";
+    const weekday = map.weekday || "Mon";
+    const localClock = now.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    return {
+      weekday,
+      mins: hour * 60 + minute,
+      berlinStr: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${sec} CET/CEST`,
+      localClock,
+    };
+  }
+
+  function updateSessionBanner() {
+    const banner = document.getElementById("playbook-session-banner");
+    if (!banner) return;
+    const badge = document.getElementById("playbook-session-badge");
+    const nameEl = document.getElementById("playbook-session-name");
+    const hintEl = document.getElementById("playbook-session-hint");
+    const clockEl = document.getElementById("playbook-live-clock");
+    const tzEl = document.getElementById("playbook-live-tz");
+
+    const { weekday, mins, berlinStr, localClock } = getBerlinClock();
+    const isDe = getLang() === "de";
+
+    if (clockEl) clockEl.textContent = localClock;
+    if (tzEl) tzEl.textContent = `Berlin: ${berlinStr}`;
+
+    let cls = "session-caution";
+    let icon = "🟡";
+    let title = isDe ? "Vorbereitung / Geringes Volumen" : "Pre-Market / Low Volume";
+    let hint = isDe
+      ? "Levels markieren & warten – nur in deinen definierten Killzones handeln."
+      : "Mark key levels & wait — trade only during your defined killzones.";
+
+    if (weekday === "Sat" || weekday === "Sun") {
+      cls = "session-blocked";
+      icon = "⛔";
+      title = isDe ? "Wochenende — Chart-Pause" : "Weekend — Charts Off";
+      hint = isDe
+        ? "Kein Live-Trading. Nutze das Wochenende für Regeneration & Wochen-Prep."
+        : "No live trading. Use the weekend for rest & weekly review.";
+    } else if (mins >= 540 && mins < 645) {
+      cls = "session-active";
+      icon = "🟢";
+      title = isDe ? "London Killzone Aktiv (09:00–10:45 MEZ)" : "London Killzone Active (09:00–10:45 CET)";
+      hint = isDe
+        ? "Hohe Liquidität. Nur A+ Setups nach Checkliste handeln."
+        : "High liquidity window. Execute A+ setups per checklist only.";
+    } else if (mins >= 675 && mins < 825) {
+      cls = "session-blocked";
+      icon = "🔴";
+      title = isDe ? "London Lunch / Chop-Phase (11:15–13:45 MEZ)" : "London Lunch / Chop Zone (11:15–13:45 CET)";
+      hint = isDe
+        ? "Geringes Volumen & Fehlausbrüche. Pause machen & Kopf freihalten."
+        : "Low volume & chop. Step away and protect your morning gains.";
+    } else if (mins >= 880 && mins < 1005) {
+      cls = "session-active";
+      icon = "🟢";
+      title = isDe ? "New York Killzone Aktiv (14:40–16:45 MEZ)" : "New York Killzone Active (14:40–16:45 CET)";
+      hint = isDe
+        ? "US-Overlap & NYSE-Flow. Auf News (14:30) & 15:30-Open-Volatilität achten."
+        : "US overlap & NYSE flow. Watch 14:30 news & 15:30 open volatility.";
+    } else if (mins >= 1020) {
+      cls = "session-blocked";
+      icon = "⛔";
+      title = isDe ? "Nach London Close — Cut-Off (ab 17:00 MEZ)" : "After London Close — Cut-Off (17:00+ CET)";
+      hint = isDe
+        ? "Journal abschließen, Plattform schließen & keine späten Impuls-Trades."
+        : "Finish your journal, close the terminal & avoid late impulse trades.";
+    }
+
+    banner.classList.remove("session-active", "session-caution", "session-blocked");
+    banner.classList.add(cls);
+    if (badge) badge.textContent = icon;
+    if (nameEl) nameEl.textContent = title;
+    if (hintEl) hintEl.textContent = hint;
+  }
+
+  function updateCooldownUI(state) {
+    const box = document.getElementById("playbook-cooldown-box");
+    const display = document.getElementById("playbook-cooldown-display");
+    const startLbl = document.getElementById("playbook-cooldown-start-lbl");
+    if (!display) return;
+    const isDe = getLang() === "de";
+    if (startLbl) {
+      startLbl.textContent = isDe
+        ? `Cooldown (${state.settings.cooldownMin} Min)`
+        : `Start Cooldown (${state.settings.cooldownMin}m)`;
+    }
+    const remMs = Math.max(0, (state.cooldownEndTs || 0) - Date.now());
+    if (remMs > 0) {
+      const totalSec = Math.ceil(remMs / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      display.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      if (box) box.classList.add("cooldown-active");
+    } else {
+      display.textContent = "00:00";
+      if (box) box.classList.remove("cooldown-active");
+      if (state.cooldownEndTs) {
+        state.cooldownEndTs = 0;
+        saveState(state);
+      }
+    }
+  }
+
+  function renderChecklist(strat, state) {
+    const container = document.getElementById("playbook-checklist-items");
+    const statusEl = document.getElementById("playbook-go-status");
+    if (!container || !statusEl) return;
+    const isDe = getLang() === "de";
+    container.innerHTML = "";
+
+    if (!strat) {
+      statusEl.className = "playbook-go-status status-empty";
+      statusEl.textContent = isDe
+        ? "Wähle oder erstelle zuerst ein Playbook."
+        : "Select or create a playbook first.";
+      return;
+    }
+
+    const items = Array.isArray(strat.checklist) ? strat.checklist : [];
+    if (items.length === 0) {
+      statusEl.className = "playbook-go-status status-empty";
+      statusEl.textContent = isDe
+        ? "Diese Strategie hat noch keine Checklisten-Regeln."
+        : "This strategy has no checklist rules yet.";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary-btn playbook-sm-btn";
+      btn.textContent = isDe ? "+ Checklisten-Regeln hinzufügen" : "+ Add Checklist Rules";
+      btn.addEventListener("click", () => {
+        if (typeof openStrategyModal === "function") openStrategyModal(strat.id);
+      });
+      container.appendChild(btn);
+      return;
+    }
+
+    let checkedCount = 0;
+    items.forEach((item, idx) => {
+      const itemKey = `${strat.id}:${item.id || idx}`;
+      const isChecked = !!state.checkedIds[itemKey];
+      if (isChecked) checkedCount++;
+
+      const row = document.createElement("div");
+      row.className = `playbook-check-row${isChecked ? " checked" : ""}`;
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.id = `pb-chk-${idx}`;
+      cb.checked = isChecked;
+
+      const lbl = document.createElement("label");
+      lbl.setAttribute("for", cb.id);
+      lbl.textContent = item.text || "";
+
+      cb.addEventListener("change", () => {
+        const cur = loadState();
+        cur.checkedIds[itemKey] = cb.checked;
+        saveState(cur);
+        renderChecklist(strat, cur);
+      });
+
+      row.appendChild(cb);
+      row.appendChild(lbl);
+      container.appendChild(row);
+    });
+
+    const allChecked = checkedCount === items.length;
+    if (allChecked) {
+      statusEl.className = "playbook-go-status status-ready";
+      statusEl.textContent = isDe
+        ? `✅ A+ SETUP FREIGEGEBEN (${checkedCount}/${items.length})`
+        : `✅ A+ SETUP APPROVED (${checkedCount}/${items.length})`;
+    } else {
+      statusEl.className = "playbook-go-status status-wait";
+      statusEl.textContent = isDe
+        ? `⛔ KEIN TRADE — Checkliste unvollständig (${checkedCount}/${items.length})`
+        : `⛔ NO TRADE — Checklist incomplete (${checkedCount}/${items.length})`;
+    }
+  }
+
+  function renderRiskPanel(state) {
+    const isDe = getLang() === "de";
+    const s = state.settings;
+    const rVal = document.getElementById("playbook-r-value");
+    const rLimitTxt = document.getElementById("playbook-r-limit-text");
+    const riskPctTxt = document.getElementById("playbook-risk-pct-text");
+    const barFill = document.getElementById("playbook-r-bar-fill");
+    const alertEl = document.getElementById("playbook-limit-alert");
+    const ldnEl = document.getElementById("pb-ldn-count");
+    const nyEl = document.getElementById("pb-ny-count");
+    const mPct = document.getElementById("playbook-milestone-pct");
+    const mLbl = document.getElementById("playbook-milestone-label");
+    const mFill = document.getElementById("playbook-milestone-fill");
+
+    const r = Number(state.todayR || 0);
+    if (rVal) {
+      rVal.textContent = `${r > 0 ? "+" : ""}${r.toFixed(2)} R`;
+      rVal.style.color =
+        r > 0 ? "var(--success)" : r < 0 ? "var(--danger)" : "var(--text-main)";
+    }
+    if (rLimitTxt) {
+      rLimitTxt.textContent = `Stop: -${s.maxLossR} R | Cap: +${s.maxProfitR} R`;
+    }
+    if (riskPctTxt) {
+      riskPctTxt.textContent = `Risk/Trade: ${s.riskPct}%`;
+    }
+    if (barFill) {
+      const span = s.maxLossR + s.maxProfitR;
+      const pct = span > 0 ? Math.max(0, Math.min(100, ((r + s.maxLossR) / span) * 100)) : 50;
+      barFill.style.width = `${pct}%`;
+      barFill.style.backgroundColor =
+        r <= -s.maxLossR ? "var(--danger)" : r >= s.maxProfitR ? "var(--success)" : "var(--accent-color)";
+    }
+    if (alertEl) {
+      if (r <= -s.maxLossR) {
+        alertEl.className = "playbook-limit-alert";
+        alertEl.textContent = isDe
+          ? "⛔ TAGESVERLUST-LIMIT ERREICHT! Plattform schließen & morgen frisch starten."
+          : "⛔ DAILY LOSS LIMIT HIT! Close your terminal and return tomorrow.";
+      } else if (r >= s.maxProfitR) {
+        alertEl.className = "playbook-limit-alert alert-cap";
+        alertEl.textContent = isDe
+          ? "✅ TAGESGEWINN-CAP ERREICHT! Gewinne schützen & Session beenden."
+          : "✅ DAILY PROFIT CAP REACHED! Protect your gains and end the session.";
+      } else {
+        alertEl.className = "playbook-limit-alert hidden";
+        alertEl.textContent = "";
+      }
+    }
+
+    if (ldnEl) {
+      ldnEl.textContent = `${state.ldnTrades} / ${s.maxTradesSession}`;
+      ldnEl.style.color = state.ldnTrades >= s.maxTradesSession ? "var(--danger)" : "var(--text-main)";
+    }
+    if (nyEl) {
+      nyEl.textContent = `${state.nyTrades} / ${s.maxTradesSession}`;
+      nyEl.style.color = state.nyTrades >= s.maxTradesSession ? "var(--danger)" : "var(--text-main)";
+    }
+
+    const setRisk = document.getElementById("pb-set-risk");
+    const setLoss = document.getElementById("pb-set-loss");
+    const setProfit = document.getElementById("pb-set-profit");
+    const setMaxT = document.getElementById("pb-set-maxtrades");
+    const setCd = document.getElementById("pb-set-cooldown");
+    const setGoal = document.getElementById("pb-set-goal-target");
+    if (setRisk) setRisk.value = s.riskPct;
+    if (setLoss) setLoss.value = s.maxLossR;
+    if (setProfit) setProfit.value = s.maxProfitR;
+    if (setMaxT) setMaxT.value = s.maxTradesSession;
+    if (setCd) setCd.value = s.cooldownMin;
+    if (setGoal) setGoal.value = s.goalTarget;
+
+    const target = Math.max(1, Number(s.goalTarget || 100));
+    const cur = Math.max(0, Number(state.goalCurrent || 0));
+    const pct = Math.min(100, Math.round((cur / target) * 100));
+    if (mPct) mPct.textContent = `${pct}%`;
+    if (mLbl) mLbl.textContent = `${cur} / ${target} Trades`;
+    if (mFill) mFill.style.width = `${pct}%`;
+
+    updateCooldownUI(state);
+  }
+
+  function renderPlaybookTab() {
+    const state = loadState();
+    const defs = Array.isArray(window.strategyDefs) ? window.strategyDefs : [];
+    const selectEl = document.getElementById("playbook-strategy-select");
+    const selectWrap = document.getElementById("playbook-selector-wrap");
+    const emptyEl = document.getElementById("playbook-empty-state");
+    const rulesEl = document.getElementById("playbook-rules-display");
+    const actionsEl = document.getElementById("playbook-active-actions");
+
+    let activeStrat = null;
+    if (defs.length === 0) {
+      if (selectWrap) selectWrap.classList.add("hidden");
+      if (emptyEl) emptyEl.classList.remove("hidden");
+      if (rulesEl) rulesEl.classList.add("hidden");
+      if (actionsEl) actionsEl.style.display = "none";
+    } else {
+      if (selectWrap) selectWrap.classList.remove("hidden");
+      if (emptyEl) emptyEl.classList.add("hidden");
+      if (actionsEl) actionsEl.style.display = "flex";
+
+      if (selectEl) {
+        selectEl.innerHTML = "";
+        defs.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = s.name;
+          selectEl.appendChild(opt);
+        });
+        activeStrat = defs.find((s) => s.id === state.selectedStrategyId) || defs[0];
+        selectEl.value = activeStrat.id;
+        if (state.selectedStrategyId !== activeStrat.id) {
+          state.selectedStrategyId = activeStrat.id;
+          saveState(state);
+        }
+      }
+
+      if (rulesEl && activeStrat) {
+        const isDe = getLang() === "de";
+        rulesEl.classList.remove("hidden");
+        rulesEl.textContent = activeStrat.description
+          ? activeStrat.description
+          : isDe
+            ? "Keine Beschreibung hinterlegt. Klicke auf 'Bearbeiten', um deine Setup-Regeln einzutragen."
+            : "No rules description yet. Click 'Edit' to document your setup rules.";
+      }
+    }
+
+    renderChecklist(activeStrat, state);
+    renderRiskPanel(state);
+    updateSessionBanner();
+  }
+
+  window.renderPlaybookTab = renderPlaybookTab;
+
+  function bindPlaybookEvents() {
+    document.getElementById("playbook-new-strategy-btn")?.addEventListener("click", () => {
+      if (typeof openStrategyModal === "function") openStrategyModal(null);
+    });
+    document.getElementById("playbook-empty-create-btn")?.addEventListener("click", () => {
+      if (typeof openStrategyModal === "function") openStrategyModal(null);
+    });
+    document.getElementById("playbook-edit-active-btn")?.addEventListener("click", () => {
+      const state = loadState();
+      if (state.selectedStrategyId && typeof openStrategyModal === "function") {
+        openStrategyModal(state.selectedStrategyId);
+      }
+    });
+    document.getElementById("playbook-strategy-select")?.addEventListener("change", (e) => {
+      const state = loadState();
+      state.selectedStrategyId = e.target.value;
+      saveState(state);
+      renderPlaybookTab();
+    });
+    document.getElementById("playbook-checklist-reset-btn")?.addEventListener("click", () => {
+      const state = loadState();
+      state.checkedIds = {};
+      saveState(state);
+      renderPlaybookTab();
+    });
+    document.getElementById("playbook-day-reset-btn")?.addEventListener("click", () => {
+      const state = loadState();
+      state.todayR = 0;
+      state.ldnTrades = 0;
+      state.nyTrades = 0;
+      state.checkedIds = {};
+      saveState(state);
+      renderPlaybookTab();
+    });
+
+    document.querySelectorAll(".playbook-r-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = parseFloat(btn.dataset.rDelta || "0");
+        const state = loadState();
+        state.todayR = Math.round((Number(state.todayR || 0) + delta) * 100) / 100;
+        if (delta < 0) {
+          state.cooldownEndTs = Date.now() + Number(state.settings.cooldownMin || 10) * 60 * 1000;
+        }
+        saveState(state);
+        renderRiskPanel(state);
+      });
+    });
+
+    document.getElementById("pb-ldn-inc")?.addEventListener("click", () => {
+      const s = loadState();
+      s.ldnTrades = (s.ldnTrades || 0) + 1;
+      saveState(s);
+      renderRiskPanel(s);
+    });
+    document.getElementById("pb-ldn-dec")?.addEventListener("click", () => {
+      const s = loadState();
+      s.ldnTrades = Math.max(0, (s.ldnTrades || 0) - 1);
+      saveState(s);
+      renderRiskPanel(s);
+    });
+    document.getElementById("pb-ny-inc")?.addEventListener("click", () => {
+      const s = loadState();
+      s.nyTrades = (s.nyTrades || 0) + 1;
+      saveState(s);
+      renderRiskPanel(s);
+    });
+    document.getElementById("pb-ny-dec")?.addEventListener("click", () => {
+      const s = loadState();
+      s.nyTrades = Math.max(0, (s.nyTrades || 0) - 1);
+      saveState(s);
+      renderRiskPanel(s);
+    });
+
+    document.getElementById("playbook-cooldown-start-btn")?.addEventListener("click", () => {
+      const s = loadState();
+      s.cooldownEndTs = Date.now() + Number(s.settings.cooldownMin || 10) * 60 * 1000;
+      saveState(s);
+      updateCooldownUI(s);
+    });
+    document.getElementById("playbook-cooldown-stop-btn")?.addEventListener("click", () => {
+      const s = loadState();
+      s.cooldownEndTs = 0;
+      saveState(s);
+      updateCooldownUI(s);
+    });
+
+    document.getElementById("playbook-settings-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const s = loadState();
+      s.settings = {
+        riskPct: Math.max(0.05, parseFloat(document.getElementById("pb-set-risk")?.value || "0.5")),
+        maxLossR: Math.max(0.5, parseFloat(document.getElementById("pb-set-loss")?.value || "3")),
+        maxProfitR: Math.max(0.5, parseFloat(document.getElementById("pb-set-profit")?.value || "3")),
+        maxTradesSession: Math.max(1, parseInt(document.getElementById("pb-set-maxtrades")?.value || "3", 10)),
+        cooldownMin: Math.max(1, parseInt(document.getElementById("pb-set-cooldown")?.value || "10", 10)),
+        goalTarget: Math.max(10, parseInt(document.getElementById("pb-set-goal-target")?.value || "100", 10)),
+      };
+      saveState(s);
+      renderRiskPanel(s);
+      const details = document.querySelector(".playbook-settings-details");
+      if (details) details.open = false;
+    });
+
+    document.getElementById("pb-goal-inc")?.addEventListener("click", () => {
+      const s = loadState();
+      s.goalCurrent = (s.goalCurrent || 0) + 1;
+      saveState(s);
+      renderRiskPanel(s);
+    });
+    document.getElementById("pb-goal-dec")?.addEventListener("click", () => {
+      const s = loadState();
+      s.goalCurrent = Math.max(0, (s.goalCurrent || 0) - 1);
+      saveState(s);
+      renderRiskPanel(s);
+    });
+
+    setInterval(() => {
+      const tab = document.getElementById("tab-playbook");
+      if (!tab || !tab.classList.contains("active")) return;
+      updateSessionBanner();
+      updateCooldownUI(loadState());
+    }, 1000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPlaybookEvents);
+  } else {
+    bindPlaybookEvents();
+  }
 })();
