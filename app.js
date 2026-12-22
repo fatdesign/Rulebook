@@ -1439,9 +1439,11 @@ if (imgPreviewImg) {
 }
 
 window.saveTradeImage = function (inputEl) {
+  if (window._isRebuildingTradesTable) return;
   const ticket = inputEl.getAttribute("data-ticket");
   const type = inputEl.getAttribute("data-type");
   const url = inputEl.value.trim();
+  if (window._unsavedImgDrafts) delete window._unsavedImgDrafts[`${ticket}:${type}`];
   if (!url) return;
 
   if (!window.tradeImagesMap) window.tradeImagesMap = {};
@@ -2245,10 +2247,81 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Auto-refresh every 15 seconds
+  // Track active typing / editing so background 15s polling never wipes user input
+  window._lastUserEditTs = 0;
+  window._unsavedNoteDrafts = window._unsavedNoteDrafts || {};
+  window._unsavedImgDrafts = window._unsavedImgDrafts || {};
+
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const t = e.target;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.isContentEditable)
+      ) {
+        window._lastUserEditTs = Date.now();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    "input",
+    (e) => {
+      window._lastUserEditTs = Date.now();
+      const t = e.target;
+      if (!t || !t.matches) return;
+      if (t.matches(".trade-note-input")) {
+        const ticket = t.getAttribute("data-ticket");
+        if (ticket) window._unsavedNoteDrafts[ticket] = t.value;
+      } else if (t.matches(".trade-img-input")) {
+        const ticket = t.getAttribute("data-ticket");
+        const type = t.getAttribute("data-type");
+        if (ticket && type)
+          window._unsavedImgDrafts[`${ticket}:${type}`] = t.value;
+      }
+    },
+    true,
+  );
+
+  window.isUserActivelyEditing = function () {
+    if (Date.now() - (window._lastUserEditTs || 0) < 5000) return true;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body) {
+      const tag = ae.tagName;
+      if (tag === "TEXTAREA" || tag === "SELECT" || ae.isContentEditable)
+        return true;
+      if (tag === "INPUT") {
+        const type = (ae.type || "text").toLowerCase();
+        if (
+          type !== "button" &&
+          type !== "submit" &&
+          type !== "checkbox" &&
+          type !== "radio"
+        ) {
+          return true;
+        }
+      }
+    }
+    if (
+      document.getElementById("_checklist_popover") ||
+      document.querySelector(".strategy-picker-popover") ||
+      document.querySelector(".modal-overlay:not(.hidden)")
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  // Auto-refresh every 15 seconds (pauses cleanly while user is typing or in a modal/popover)
   setInterval(() => {
     const key = localStorage.getItem("tm_license_key");
     if (key && !dashboard.classList.contains("hidden")) {
+      if (window.isUserActivelyEditing && window.isUserActivelyEditing()) {
+        return;
+      }
       loadDashboard(key);
     }
   }, 15000);
@@ -2792,10 +2865,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function saveTradeNote(inputEl) {
+    if (window._isRebuildingTradesTable) return;
     const ticket = inputEl.getAttribute("data-ticket");
     const note = inputEl.value.trim();
     const key = localStorage.getItem("tm_license_key");
     if (!key) return;
+    if (
+      window.tradeNotesMap &&
+      (window.tradeNotesMap[ticket] || "") === note &&
+      !(window._unsavedNoteDrafts && ticket in window._unsavedNoteDrafts)
+    ) {
+      return;
+    }
 
     const origBorder = inputEl.style.borderColor;
     inputEl.style.borderColor = "#f59e0b"; // Yellow = saving
@@ -2811,6 +2892,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .then((res) => {
         if (res.ok) {
           if (window.tradeNotesMap) window.tradeNotesMap[ticket] = note;
+          if (window._unsavedNoteDrafts) delete window._unsavedNoteDrafts[ticket];
           inputEl.style.borderColor = "#10b981"; // Green = saved
           setTimeout(() => {
             inputEl.style.borderColor = origBorder;
@@ -2942,19 +3024,48 @@ document.addEventListener("DOMContentLoaded", () => {
   window.currentTradesPage = 1;
   window.tradesPerPage =
     parseInt(localStorage.getItem("tm_trades_limit")) || 10;
-  window._lastTradesArray = null;
+  window._lastTradesSignature = null;
+
+  function escapeHtmlAttr(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
 
   window.renderTradesTable = function (trades, curSym) {
     const tbody = document.querySelector("#trades-table tbody");
     const paginationContainer = document.getElementById("trades-pagination");
     if (!tbody) return;
 
-    if (window._lastTradesArray !== trades) {
-      window.currentTradesPage = 1;
-      window._lastTradesArray = trades;
+    // Preserve any active focus & cursor position inside #trades-table across re-renders
+    let focusSnap = null;
+    const ae = document.activeElement;
+    if (ae && tbody.contains(ae)) {
+      focusSnap = {
+        ticket: ae.getAttribute("data-ticket") || "",
+        isNote: ae.classList.contains("trade-note-input"),
+        isImg: ae.classList.contains("trade-img-input"),
+        imgType: ae.getAttribute("data-type") || "",
+        selStart: typeof ae.selectionStart === "number" ? ae.selectionStart : null,
+        selEnd: typeof ae.selectionEnd === "number" ? ae.selectionEnd : null,
+      };
     }
 
+    const sig = Array.isArray(trades)
+      ? `${trades.length}_${trades[0]?.ticket || ""}_${trades[trades.length - 1]?.ticket || ""}`
+      : "";
+    if (window._lastTradesSignature !== sig) {
+      if (window._lastTradesSignature !== null) {
+        window.currentTradesPage = 1;
+      }
+      window._lastTradesSignature = sig;
+    }
+
+    window._isRebuildingTradesTable = true;
     tbody.innerHTML = "";
+    window._isRebuildingTradesTable = false;
 
     const totalTrades = trades.length;
     const totalPages = Math.ceil(totalTrades / window.tradesPerPage) || 1;
@@ -3062,9 +3173,13 @@ document.addEventListener("DOMContentLoaded", () => {
           checklistBadgeHtml = `<button type="button" class="checklist-grade-btn" data-ticket="${t.ticket}" data-strategy-id="${assignedStrat.id}" title="Playbook-Regeln bewerten"><i class="ph ph-clipboard-text"></i></button>`;
         }
       }
-      const currentNote = window.tradeNotesMap
+      const savedNote = window.tradeNotesMap
         ? window.tradeNotesMap[t.ticket] || ""
         : "";
+      const currentNote =
+        window._unsavedNoteDrafts && t.ticket in window._unsavedNoteDrafts
+          ? window._unsavedNoteDrafts[t.ticket]
+          : savedNote;
 
       const imgData = window.tradeImagesMap
         ? window.tradeImagesMap[t.ticket] || {}
@@ -3073,13 +3188,19 @@ document.addEventListener("DOMContentLoaded", () => {
       const afterUrl = imgData.after || "";
 
       const renderImageInput = (type, url) => {
+        const lowerType = type.toLowerCase();
+        const draftKey = `${t.ticket}:${lowerType}`;
+        const draftVal =
+          window._unsavedImgDrafts && draftKey in window._unsavedImgDrafts
+            ? window._unsavedImgDrafts[draftKey]
+            : "";
         if (url) {
           return `<div style="display: flex; gap: 4px; align-items: center; margin-bottom: 2px;">
-                                <button class="secondary-btn image-preview-btn" data-url="${url}" style="padding: 2px 6px; font-size: 0.8rem; flex: 1;"><i class="ph ph-image"></i> ${type}</button>
-                                <button class="secondary-btn image-delete-btn" data-ticket="${t.ticket}" data-type="${type.toLowerCase()}" style="padding: 2px 6px; color: var(--danger);"><i class="ph ph-trash"></i></button>
+                                <button class="secondary-btn image-preview-btn" data-url="${escapeHtmlAttr(url)}" style="padding: 2px 6px; font-size: 0.8rem; flex: 1;"><i class="ph ph-image"></i> ${type}</button>
+                                <button class="secondary-btn image-delete-btn" data-ticket="${t.ticket}" data-type="${lowerType}" style="padding: 2px 6px; color: var(--danger);"><i class="ph ph-trash"></i></button>
                             </div>`;
         } else {
-          return `<input type="text" class="trade-img-input profile-select" data-ticket="${t.ticket}" data-type="${type.toLowerCase()}" placeholder="${type} URL" style="width: 100%; max-width: 120px; padding: 2px 4px; font-size: 0.75rem; margin-bottom: 2px; background: var(--input-bg); color: var(--input-text); border: 1px solid var(--border-dark);">`;
+          return `<input type="text" class="trade-img-input profile-select" data-ticket="${t.ticket}" data-type="${lowerType}" value="${escapeHtmlAttr(draftVal)}" placeholder="${type} URL" style="width: 100%; max-width: 120px; padding: 2px 4px; font-size: 0.75rem; margin-bottom: 2px; background: var(--input-bg); color: var(--input-text); border: 1px solid var(--border-dark);">`;
         }
       };
 
@@ -3124,7 +3245,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark);">${chartHtml}</td>
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark);">
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <input type="text" class="trade-note-input profile-select" data-ticket="${t.ticket}" value="${currentNote}" placeholder="${(i18n[localStorage.getItem("tm_global_lang") || "de"] || {}).note_ph || "Add note or #tag..."}" style="width: 100%; max-width: 250px; padding: 4px; background: var(--input-bg); color: var(--input-text); border: 1px solid var(--border-dark);">
+                        <input type="text" class="trade-note-input profile-select" data-ticket="${t.ticket}" value="${escapeHtmlAttr(currentNote)}" placeholder="${(i18n[localStorage.getItem("tm_global_lang") || "de"] || {}).note_ph || "Add note or #tag..."}" style="width: 100%; max-width: 250px; padding: 4px; background: var(--input-bg); color: var(--input-text); border: 1px solid var(--border-dark);">
                     </div>
                 </td>
             `;
@@ -3176,6 +3297,28 @@ document.addEventListener("DOMContentLoaded", () => {
         deleteTradeImage(ticket, type);
       });
     });
+
+    // Restore focus & caret if an input was focused prior to re-render
+    if (focusSnap && focusSnap.ticket) {
+      let restored = null;
+      if (focusSnap.isNote) {
+        restored = tbody.querySelector(
+          `.trade-note-input[data-ticket="${focusSnap.ticket}"]`,
+        );
+      } else if (focusSnap.isImg && focusSnap.imgType) {
+        restored = tbody.querySelector(
+          `.trade-img-input[data-ticket="${focusSnap.ticket}"][data-type="${focusSnap.imgType}"]`,
+        );
+      }
+      if (restored) {
+        restored.focus({ preventScroll: true });
+        if (focusSnap.selStart !== null && focusSnap.selEnd !== null) {
+          try {
+            restored.setSelectionRange(focusSnap.selStart, focusSnap.selEnd);
+          } catch (_) {}
+        }
+      }
+    }
   };
 
   function processData(trades, curSym) {

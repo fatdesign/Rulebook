@@ -2577,7 +2577,7 @@ WICHTIGE REGELN:
         } catch (e) {}
 
         const stmt = env.DB.prepare(
-          "INSERT INTO trades (ticket, license_key, symbol, side, volume, net_profit, open_time, close_time, sl_widened, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET net_profit=excluded.net_profit, license_key=excluded.license_key, sl_widened=excluded.sl_widened, comment=excluded.comment",
+          "INSERT INTO trades (ticket, license_key, symbol, side, volume, net_profit, open_time, close_time, sl_widened, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET net_profit=excluded.net_profit, license_key=excluded.license_key, sl_widened=MAX(COALESCE(trades.sl_widened, 0), COALESCE(excluded.sl_widened, 0)), comment=CASE WHEN excluded.comment != '' THEN excluded.comment ELSE trades.comment END",
         );
         const batch = [];
         for (const t of body.trades) {
