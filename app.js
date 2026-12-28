@@ -2358,6 +2358,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const trades = Array.from(tradesMap.values());
       let currentBalance = payload.current_balance || 0;
 
+      // Keep trades in strict reverse chronological execution order (close_time DESC, ticket DESC)
+      // so same-second closes (e.g. Close All / simultaneous TP/SL) never invert running balances.
+      trades.sort((a, b) => compareTradesAsc(b, a));
+
       // The broker's own current server time, in the exact same convention
       // as every trade's open_time/close_time (both are wall-clock values
       // sent as-is by the EA, not true UTC). Every date/day computed from a
@@ -2373,11 +2377,10 @@ document.addEventListener("DOMContentLoaded", () => {
         ? parseInt(payload.server_time)
         : Math.floor(Date.now() / 1000);
 
-      let runningBalance = parseFloat(currentBalance);
       window.accCurrency = "USD";
       trades.forEach((t) => {
         // Parse side
-        if (t.side.includes("_")) {
+        if (t.side && t.side.includes("_")) {
           const sideParts = t.side.split("_");
           t.side = sideParts[0];
 
@@ -2399,24 +2402,71 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (t.gross_profit === undefined) {
           t.gross_profit = parseFloat(t.net_profit);
         }
-        
-        t.commission = parseFloat((parseFloat(t.net_profit) - parseFloat(t.gross_profit)).toFixed(2));
 
-        // Calculate balances
-        const netP = parseFloat(t.net_profit);
+        t.commission = parseFloat(
+          (parseFloat(t.net_profit) - parseFloat(t.gross_profit)).toFixed(2),
+        );
+      });
+
+      // Forward pass (chronologically ascending): self-heal corrupted balance_after === 0.00
+      // caused by an MT5 exporter snapshot race condition (where GetBalanceForTicket returned 0
+      // on a deal that closed milliseconds after the balance snapshot, even though the account
+      // clearly was not blown).
+      let lastValidBalAfter = null;
+      for (let i = trades.length - 1; i >= 0; i--) {
+        const t = trades[i];
+        const netP = parseFloat(t.net_profit || 0);
         if (
+          t.balance_after === 0 &&
+          lastValidBalAfter !== null &&
+          lastValidBalAfter + netP > 0.05
+        ) {
+          t.balance_after = parseFloat((lastValidBalAfter + netP).toFixed(2));
+        }
+        if (
+          t.balance_after !== undefined &&
+          t.balance_after !== null &&
+          !isNaN(t.balance_after) &&
+          t.balance_after > 0
+        ) {
+          lastValidBalAfter = t.balance_after;
+        }
+      }
+
+      // Backward pass (chronologically descending): compute balance_before and fill any missing
+      // legacy balance_after values from currentBalance.
+      let runningBalance = parseFloat(currentBalance);
+      trades.forEach((t, idx) => {
+        const netP = parseFloat(t.net_profit || 0);
+        const isEarliestZeroGlitch =
+          t.balance_after === 0 &&
+          idx > 0 &&
+          runningBalance > 0.05 &&
+          runningBalance - netP > 0.05;
+
+        if (
+          !isEarliestZeroGlitch &&
           t.balance_after !== undefined &&
           t.balance_after !== null &&
           !isNaN(t.balance_after)
         ) {
-          t.balance_before = t.balance_after - netP;
+          t.balance_before = parseFloat((t.balance_after - netP).toFixed(2));
           runningBalance = t.balance_before;
         } else {
-          t.balance_after = runningBalance;
-          runningBalance -= netP;
+          t.balance_after = parseFloat(runningBalance.toFixed(2));
+          runningBalance = parseFloat((runningBalance - netP).toFixed(2));
           t.balance_before = runningBalance;
         }
       });
+
+      // Cache strict chronological ascending order + ticket lookup map for O(1) period boundary lookups
+      const allTradesAsc = [...trades].reverse();
+      const allTradesIdxMap = new Map();
+      allTradesAsc.forEach((t, idx) => {
+        allTradesIdxMap.set(String(t.ticket), idx);
+      });
+      window.currentAllTradesAsc = allTradesAsc;
+      window.currentAllTradesIdxMap = allTradesIdxMap;
 
       // Empty array is valid for accounts with no trades. Process it normally to clear the dashboard.
 
@@ -3321,6 +3371,174 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
+  function compareTicketIds(a, b) {
+    const sa = String(a ?? "").split(".")[0].trim();
+    const sb = String(b ?? "").split(".")[0].trim();
+    if (/^\d+$/.test(sa) && /^\d+$/.test(sb)) {
+      const ba = BigInt(sa);
+      const bb = BigInt(sb);
+      return ba < bb ? -1 : ba > bb ? 1 : 0;
+    }
+    return sa.localeCompare(sb);
+  }
+
+  function compareTradesAsc(a, b) {
+    const timeDiff = (Number(a.close_time) || 0) - (Number(b.close_time) || 0);
+    if (timeDiff !== 0) return timeDiff;
+    return compareTicketIds(a.ticket, b.ticket);
+  }
+
+  // Compute true period Gain % from the period's opening balance (previous day/period
+  // closing balance adjusted for real deposits/withdrawals), without letting overlapping
+  // open-trade IN-commissions or same-second closes inflate deposits.
+  function calculatePeriodGainPct(filteredTrades, allTradesAsc, ticketIdxMap) {
+    if (!filteredTrades || filteredTrades.length === 0) {
+      return null;
+    }
+
+    const sortedFiltered = [...filteredTrades].sort(compareTradesAsc);
+    const firstFiltered = sortedFiltered[0];
+    let startingBalance = Number(firstFiltered.balance_before);
+    if (!Number.isFinite(startingBalance)) return null;
+
+    let prevTrade = null;
+    if (allTradesAsc && allTradesAsc.length > 0) {
+      let firstIdx = -1;
+      if (ticketIdxMap && ticketIdxMap.has(String(firstFiltered.ticket))) {
+        firstIdx = ticketIdxMap.get(String(firstFiltered.ticket));
+      } else {
+        firstIdx = allTradesAsc.findIndex(
+          (t) => String(t.ticket) === String(firstFiltered.ticket),
+        );
+      }
+      if (firstIdx > 0) {
+        prevTrade = allTradesAsc[firstIdx - 1];
+      }
+    }
+
+    // O(M log M) sweep-line sorted by open_time to bound concurrent open-trade IN-commissions.
+    const byOpen = sortedFiltered
+      .map((t) => {
+        const ct = Number(t.close_time) || 0;
+        const ot = Number(t.open_time);
+        const effOpen = Number.isFinite(ot) ? Math.min(ot, ct) : ct;
+        const absComm = Math.abs(parseFloat(t.commission || 0));
+        return { openTime: effOpen, absComm };
+      })
+      .sort((a, b) => a.openTime - b.openTime);
+
+    // If the tiny difference between previous period's closing balance and firstFiltered.balance_before
+    // is purely due to concurrent open-trade IN-commissions (not a real deposit/withdrawal),
+    // anchor directly to the previous period's exact closing balance.
+    if (
+      prevTrade &&
+      Number.isFinite(Number(prevTrade.balance_after)) &&
+      Number(prevTrade.balance_after) > 0
+    ) {
+      const prevBal = Number(prevTrade.balance_after);
+      const gap = parseFloat((startingBalance - prevBal).toFixed(2));
+      const firstClose = Number(firstFiltered.close_time) || 0;
+      const firstOpen = Number(firstFiltered.open_time) || firstClose;
+      const prevClose = Number(prevTrade.close_time) || 0;
+
+      if (gap < 0) {
+        let openCommAtFirst = 0;
+        for (
+          let k = 0;
+          k < byOpen.length && byOpen[k].openTime <= firstClose;
+          k++
+        ) {
+          openCommAtFirst += byOpen[k].absComm;
+        }
+        if (Math.abs(gap) <= openCommAtFirst + 0.05) {
+          startingBalance = prevBal;
+        }
+      } else if (gap > 0 && firstOpen <= prevClose) {
+        const firstComm = Math.abs(parseFloat(firstFiltered.commission || 0));
+        if (gap <= firstComm + 0.05) {
+          startingBalance = prevBal;
+        }
+      }
+    }
+
+    let prevBalanceAfter = startingBalance;
+    let pendingCommDip = 0;
+    let totalDeposits = 0;
+    let totalNetProfit = 0;
+
+    let openPtr = 0;
+    let activeOpenComm = 0;
+
+    for (let idx = 0; idx < sortedFiltered.length; idx++) {
+      const t = sortedFiltered[idx];
+      const ct = Number(t.close_time) || 0;
+      const absComm = Math.abs(parseFloat(t.commission || 0));
+
+      while (openPtr < byOpen.length && byOpen[openPtr].openTime <= ct) {
+        activeOpenComm += byOpen[openPtr].absComm;
+        openPtr++;
+      }
+      activeOpenComm = Math.max(0, activeOpenComm - absComm);
+
+      const balBefore = Number(t.balance_before);
+      const balAfter = Number(t.balance_after);
+      const netP = parseFloat(t.net_profit || 0);
+
+      if (Number.isFinite(balBefore) && Number.isFinite(balAfter)) {
+        const diff = parseFloat((balBefore - prevBalanceAfter).toFixed(2));
+
+        if (diff < -0.01) {
+          // Concurrent open trades temporarily reduce MT5 balance by their entry (IN) commission.
+          // Track that dip so the matching positive recovery when those trades close is NOT
+          // mistaken for a deposit.
+          if (Math.abs(diff) <= activeOpenComm + 0.05) {
+            pendingCommDip = parseFloat(
+              (pendingCommDip + Math.abs(diff)).toFixed(2),
+            );
+          }
+        } else if (diff > 0.01) {
+          let rem = diff;
+          if (pendingCommDip > 0) {
+            const absorbed = Math.min(rem, pendingCommDip);
+            pendingCommDip = parseFloat((pendingCommDip - absorbed).toFixed(2));
+            rem = parseFloat((rem - absorbed).toFixed(2));
+          }
+          if (rem > 0.01) {
+            const prevClose =
+              idx > 0
+                ? Number(sortedFiltered[idx - 1].close_time) || 0
+                : prevTrade
+                  ? Number(prevTrade.close_time) || 0
+                  : 0;
+            const ot = Number(t.open_time) || ct;
+            if (ot <= prevClose && rem <= absComm + 0.05) {
+              rem = 0;
+            }
+          }
+          if (rem > 0.05) {
+            totalDeposits = parseFloat((totalDeposits + rem).toFixed(2));
+          }
+        }
+        prevBalanceAfter = balAfter;
+      }
+
+      totalNetProfit += netP;
+    }
+
+    const denominator = startingBalance + totalDeposits;
+    if (!Number.isFinite(denominator) || denominator <= 0) {
+      return null;
+    }
+
+    return {
+      gainPct: (totalNetProfit / denominator) * 100,
+      startingBalance,
+      totalDeposits,
+      denominator,
+      totalNetProfit,
+    };
+  }
+
   function processData(trades, curSym) {
     let totalProfit = 0;
     let wins = 0;
@@ -3428,50 +3646,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const avgHoldWin = wins > 0 ? totalHoldWins / wins : 0;
     const avgHoldLoss = losses > 0 ? totalHoldLosses / losses : 0;
 
-    // Calculate Gain % taking into account deposits/withdrawals
-    let gainPct = 0;
-    const allTrades = window.currentAllTrades || trades;
-    if (trades.length > 0 && allTrades.length > 0) {
-      // Sort both arrays chronologically ascending
-      const sortedAll = [...allTrades].sort((a, b) => a.close_time - b.close_time);
-      const sortedFiltered = [...trades].sort((a, b) => a.close_time - b.close_time);
+    // Calculate Gain % from the period's opening balance (previous closing balance
+    // adjusted for real external deposits, immune to open-trade IN-commissions & 0.00 glitches)
+    const gainEl = document.getElementById("kpi-gain");
+    const allTradesAsc =
+      window.currentAllTradesAsc ||
+      [...(window.currentAllTrades || trades)].sort(compareTradesAsc);
+    const gainStats = calculatePeriodGainPct(
+      trades,
+      allTradesAsc,
+      window.currentAllTradesIdxMap,
+    );
 
-      const firstFiltered = sortedFiltered[0];
-      let startingBalance = firstFiltered.balance_before;
-
-      let totalDeposits = 0;
-      let totalWithdrawals = 0;
-      let prevBalanceAfter = startingBalance;
-      let totalNetProfit = 0;
-
-      sortedFiltered.forEach(t => {
-        const diff = t.balance_before - prevBalanceAfter;
-        if (diff > 0.01) {
-          totalDeposits += diff;
-        } else if (diff < -0.01) {
-          totalWithdrawals += Math.abs(diff);
-        }
-        totalNetProfit += parseFloat(t.net_profit || 0);
-        prevBalanceAfter = t.balance_after;
-      });
-
-      const denominator = startingBalance + totalDeposits;
-      if (denominator > 0) {
-        gainPct = (totalNetProfit / denominator) * 100;
-        updateKPI(
-          "kpi-gain",
-          `${gainPct >= 0 ? "+" : ""}${gainPct.toFixed(2)}%`,
-          gainPct >= 0,
-        );
-      } else {
-        // Fallback if balance data is missing from old exporter
-        const gainEl = document.getElementById("kpi-gain");
-        if (gainEl) {
-          gainEl.innerText = "-%";
-          gainEl.className = "kpi-value";
-          gainEl.style.color = "var(--text-muted)";
-        }
+    if (trades.length === 0) {
+      if (gainEl) {
+        gainEl.style.color = "";
+        updateKPI("kpi-gain", "0.00%", true);
       }
+    } else if (gainStats && Number.isFinite(gainStats.gainPct)) {
+      const gainPct = gainStats.gainPct;
+      if (gainEl) gainEl.style.color = "";
+      updateKPI(
+        "kpi-gain",
+        `${gainPct >= 0 ? "+" : ""}${gainPct.toFixed(2)}%`,
+        gainPct >= 0,
+      );
+    } else if (gainEl) {
+      // Fallback if balance data is missing from old exporter
+      gainEl.innerText = "-%";
+      gainEl.className = "kpi-value";
+      gainEl.style.color = "var(--text-muted)";
     }
 
     // Update UI
@@ -3938,12 +4142,14 @@ document.addEventListener("DOMContentLoaded", () => {
           longs: 0,
           shorts: 0,
           startingBalance: t.balance_before,
+          trades: [],
         };
       } else {
         daysMap[dateKey].startingBalance = t.balance_before;
       }
 
       const day = daysMap[dateKey];
+      day.trades.push(t);
       const netP = parseFloat(t.net_profit);
       const grossP =
         t.gross_profit !== undefined ? parseFloat(t.gross_profit) : netP;
@@ -4002,8 +4208,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
       let percentGainDisplay = "-";
       let percentGainColor = "";
-      if (day.startingBalance > 0) {
-        const pGain = (day.netProfit / day.startingBalance) * 100;
+      const allTradesAsc =
+        window.currentAllTradesAsc ||
+        [...(window.currentAllTrades || trades)].sort(compareTradesAsc);
+      const dayGainStats = calculatePeriodGainPct(
+        day.trades,
+        allTradesAsc,
+        window.currentAllTradesIdxMap,
+      );
+      if (dayGainStats && Number.isFinite(dayGainStats.gainPct)) {
+        const pGain = dayGainStats.gainPct;
         percentGainDisplay = `${pGain > 0 ? "+" : ""}${pGain.toFixed(2)}%`;
         percentGainColor =
           pGain > 0 ? "text-success" : pGain < 0 ? "text-danger" : "";

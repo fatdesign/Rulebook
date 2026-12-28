@@ -2577,7 +2577,7 @@ WICHTIGE REGELN:
         } catch (e) {}
 
         const stmt = env.DB.prepare(
-          "INSERT INTO trades (ticket, license_key, symbol, side, volume, net_profit, open_time, close_time, sl_widened, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET net_profit=excluded.net_profit, license_key=excluded.license_key, sl_widened=MAX(COALESCE(trades.sl_widened, 0), COALESCE(excluded.sl_widened, 0)), comment=CASE WHEN excluded.comment != '' THEN excluded.comment ELSE trades.comment END",
+          "INSERT INTO trades (ticket, license_key, symbol, side, volume, net_profit, open_time, close_time, sl_widened, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET net_profit=excluded.net_profit, license_key=excluded.license_key, side=CASE WHEN (substr(trades.side, -5) = '_0.00' OR length(trades.side) - length(replace(trades.side, '_', '')) < 3) AND length(excluded.side) - length(replace(excluded.side, '_', '')) >= 3 AND substr(excluded.side, -5) != '_0.00' THEN excluded.side ELSE trades.side END, sl_widened=MAX(COALESCE(trades.sl_widened, 0), COALESCE(excluded.sl_widened, 0)), comment=CASE WHEN excluded.comment != '' THEN excluded.comment ELSE trades.comment END",
         );
         const batch = [];
         for (const t of body.trades) {
@@ -3488,7 +3488,7 @@ WICHTIGE REGELN:
 
         if (!action) {
           const { results } = await env.DB.prepare(
-            "SELECT * FROM trades WHERE license_key = ? ORDER BY close_time DESC",
+            "SELECT * FROM trades WHERE license_key = ? ORDER BY close_time DESC, CAST(ticket AS INTEGER) DESC",
           )
             .bind(db_key)
             .all();
