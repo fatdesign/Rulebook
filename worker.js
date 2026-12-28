@@ -2113,6 +2113,118 @@ export default {
         });
       }
 
+      // --- CLOUDFLARE WORKERS AI HELPER (Best Free-Tier Models w/ Fallback) ---
+      // Primary: @cf/google/gemma-4-26b-a4b-it (Google Gemma 4 MoE, 256k context,
+      // built-in reasoning, top multilingual DE/EN/ES/TR quality, ~$0.10/$0.30 per M tokens
+      // -> ~7.5x more Free-Tier calls/day than Llama 3.3 70B).
+      // Fallback 1: @cf/openai/gpt-oss-120b (OpenAI 120B MoE reasoning model, Free Tier).
+      // Fallback 2: @cf/meta/llama-3.3-70b-instruct-fp8-fast (legacy safety net).
+      const AI_FREE_MODEL_CHAIN = [
+        {
+          id: "@cf/google/gemma-4-26b-a4b-it",
+          label: "Gemma 4 26B",
+          mode: "chat",
+        },
+        {
+          id: "@cf/openai/gpt-oss-120b",
+          label: "GPT-OSS 120B",
+          mode: "responses",
+          effort: "low",
+        },
+        {
+          id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          label: "Llama 3.3 70B",
+          mode: "chat",
+        },
+      ];
+
+      function extractWorkersAIText(res) {
+        if (!res) return "";
+        let raw = "";
+        if (typeof res === "string") {
+          raw = res;
+        } else if (typeof res.response === "string" && res.response.trim()) {
+          raw = res.response;
+        } else if (typeof res.output_text === "string" && res.output_text.trim()) {
+          raw = res.output_text;
+        } else if (Array.isArray(res.choices) && res.choices.length > 0) {
+          const msg = res.choices[0]?.message;
+          if (typeof msg?.content === "string") {
+            raw = msg.content;
+          } else if (Array.isArray(msg?.content)) {
+            raw = msg.content
+              .filter(
+                (p) => p && (p.type === "text" || typeof p.text === "string"),
+              )
+              .map((p) => p.text || "")
+              .join("\n");
+          }
+        } else if (Array.isArray(res.output)) {
+          const parts = [];
+          for (const item of res.output) {
+            if (
+              item &&
+              item.type === "message" &&
+              Array.isArray(item.content)
+            ) {
+              for (const c of item.content) {
+                if (
+                  c &&
+                  (c.type === "output_text" || c.type === "text") &&
+                  typeof c.text === "string"
+                ) {
+                  parts.push(c.text);
+                }
+              }
+            }
+          }
+          raw = parts.join("\n");
+        }
+        return raw
+          .replace(/<think>[\s\S]*?<\/think>/gi, "")
+          .replace(/<thought>[\s\S]*?<\/thought>/gi, "")
+          .trim();
+      }
+
+      async function runWorkersAI(
+        env,
+        { systemPrompt, userPrompt, maxTokens = 2400, temperature = 0.35 },
+      ) {
+        let lastErr = null;
+        for (const model of AI_FREE_MODEL_CHAIN) {
+          try {
+            let aiRes;
+            if (model.mode === "responses") {
+              aiRes = await env.AI.run(model.id, {
+                instructions: systemPrompt,
+                input: userPrompt,
+                reasoning: { effort: model.effort || "low" },
+                max_output_tokens: maxTokens,
+              });
+            } else {
+              aiRes = await env.AI.run(model.id, {
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: userPrompt },
+                ],
+                max_tokens: maxTokens,
+                temperature,
+              });
+            }
+            const text = extractWorkersAIText(aiRes);
+            if (text && text.length > 20) {
+              return { text, modelId: model.id, modelLabel: model.label };
+            }
+            lastErr = new Error(
+              `Empty response from ${model.id}: ${JSON.stringify(aiRes).slice(0, 200)}`,
+            );
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("All Workers AI models failed.");
+      }
+
       // --- KI COACH ROUTE ---
       if (request.method === "POST" && action === "ai_coach") {
         const user_id = await authenticateUser(request, env);
@@ -2163,28 +2275,47 @@ export default {
           );
         }
 
-        let trades = [];
-        if (
-          body.trades &&
-          Array.isArray(body.trades) &&
-          body.trades.length > 0
-        ) {
-          trades = body.trades.slice(0, 100); // Limit to 100 to avoid LLM context overflow
-        } else {
-          const tradesRes = await env.DB.prepare(
-            "SELECT * FROM trades WHERE license_key = ? ORDER BY close_time DESC LIMIT 50",
+        // Pull current account balance & active Kill-Switch / Daily Profit Limit settings
+        let liveBalance = null;
+        try {
+          const balRow = await env.DB.prepare(
+            "SELECT balance FROM account_balances WHERE license_key = ?",
           )
             .bind(db_key)
-            .all();
-          trades = tradesRes.results;
-        }
+            .first();
+          if (balRow && balRow.balance !== null && balRow.balance !== undefined) {
+            liveBalance = parseFloat(balRow.balance);
+          }
+        } catch (e) {}
+
+        let riskSettings = {
+          kill_switch_active: false,
+          max_daily_loss: 0,
+          daily_profit_limit_active: false,
+          daily_profit_limit: 0,
+        };
+        try {
+          const setRow = await env.DB.prepare(
+            "SELECT kill_switch_active, max_daily_loss, daily_profit_limit_active, daily_profit_limit FROM user_settings WHERE license_key = ?",
+          )
+            .bind(db_key)
+            .first();
+          if (setRow) {
+            riskSettings = {
+              kill_switch_active: !!setRow.kill_switch_active,
+              max_daily_loss: parseFloat(setRow.max_daily_loss) || 0,
+              daily_profit_limit_active: !!setRow.daily_profit_limit_active,
+              daily_profit_limit: parseFloat(setRow.daily_profit_limit) || 0,
+            };
+          }
+        } catch (e) {}
 
         // Pull in recent Mental Journal entries so the coach can connect
         // mindset/mood with what actually happened in the trades.
         let journalContext = "Keine Journal-Einträge vorhanden.";
         try {
           const journalRes = await env.DB.prepare(
-            "SELECT date, content, plan_followed, emotional_state, mood FROM journal WHERE license_key = ? ORDER BY date DESC LIMIT 14",
+            "SELECT date, content, plan_followed, emotional_state, mood FROM journal WHERE license_key = ? ORDER BY date DESC LIMIT 21",
           )
             .bind(db_key)
             .all();
@@ -2205,33 +2336,140 @@ export default {
           }
         } catch (e) {}
 
-        const statsStr = body.stats ? JSON.stringify(body.stats) : "{}";
+        // Build compact, high-signal trade context (prefer pre-curated sample_trades
+        // from frontend; gracefully fall back to compact slice of raw trades).
+        let sampleTradesPayload = null;
+        if (body.sample_trades && typeof body.sample_trades === "object") {
+          sampleTradesPayload = body.sample_trades;
+        } else if (
+          body.trades &&
+          Array.isArray(body.trades) &&
+          body.trades.length > 0
+        ) {
+          sampleTradesPayload = body.trades.slice(0, 40);
+        } else {
+          const tradesRes = await env.DB.prepare(
+            "SELECT symbol, side, volume, net_profit, open_time, close_time, sl_widened, comment FROM trades WHERE license_key = ? ORDER BY close_time DESC LIMIT 40",
+          )
+            .bind(db_key)
+            .all();
+          sampleTradesPayload = tradesRes.results || [];
+        }
+
+        const langCode = ["de", "en", "es", "tr"].includes(body.language)
+          ? body.language
+          : "de";
         const langMap = {
           de: "Deutsch",
           en: "English",
           es: "Español",
           tr: "Türkçe",
         };
-        const promptLang = langMap[body.language] || "English";
+        const promptLang = langMap[langCode];
 
-        const prompt = `Du bist ein erfahrener, direkter und emotional intelligenter Trading-Mentor.
-Analysiere die folgenden Trades und aggregierten Statistiken.
-Profil des Traders: ${JSON.stringify({ style: body.style, session: body.session, risk: body.risk })}
-Aggregierte Statistiken: ${statsStr}
-Mental Journal Einträge der letzten Tage (chronologisch absteigend):
-${journalContext}
-WICHTIGE REGELN:
-1. Sprich den Trader IMMER direkt mit "Du" an.
-2. KEINE EINLEITUNG! Starte direkt mit dem ersten Punkt der Analyse. Phrasen wie "Ich werde nun deine Trades analysieren" oder "Deine Statistiken zeigen, dass..." sind STRIKT VERBOTEN. Komm sofort zur Sache.
-3. Nenne KEINE genauen Zeitstempel oder rohen Daten aus dem JSON, sondern leite wertvolle Schlüsse ab.
-4. Beziehe dich explizit auf die Statistiken: Welche Strategie ist am profitabelsten/schlechtesten? Welche Wochentage oder Uhrzeiten (Heatmap) sind Stärken/Schwächen? Sind kurze oder lange Haltedauern besser?
-5. Berechne und empfehle EINEN konkreten "Kill Switch" (Daily Loss Limit) basierend auf dem durchschnittlichen Verlust (z.B. 2-3x Avg Loss oder max Drawdown). Erkläre kurz, warum dieser Wert sinnvoll ist.
-6. KONTROLLIERE DAS PROFIL: Passt das angegebene Profil (Style, Session, Risk) zum tatsächlichen Verhalten?
-7. Gib hartes, ehrliches Feedback. Lobe bei Disziplin, kritisiere bei Fehlern. Wenn bei Trades "sl_widened" > 0 ist, weise den Trader STRENG darauf hin, dass das Verschieben des Stop Loss in den Verlustbereich ein gefährlicher Disziplinverstoß (Hoffnungstrading) ist! Achte auch auf Tags/Notizen der Trades.
-8. VERKNÜPFE MENTAL JOURNAL MIT TRADES: Wenn Journal-Einträge vorhanden sind, stelle explizit einen Zusammenhang zwischen Stimmung/emotionalem Zustand/Plan-Treue und der tatsächlichen Trading-Performance an diesen Tagen her (z.B. "an Tagen mit Stimmung X liefst du schlechter"). Wenn keine Einträge vorhanden sind, ignoriere diesen Punkt einfach.
-9. Gib am Ende EINEN starken Ratschlag zur Verbesserung.
-10. SPRACHE EXTREM WICHTIG: Antworte NUR auf ${promptLang}! Übersetze deine gesamte finale Antwort in ${promptLang}.
-Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla, nur echter Mehrwert!`;
+        const headingsByLang = {
+          de: {
+            answer: "### 💡 Antwort auf deine Frage",
+            diagnosis: "### 🎯 Diagnose & Score",
+            leaks: "### 🚨 Größte Geld-Lecks (Sofort stoppen)",
+            edge: "### ✅ Deine echte Edge (Ausbauen)",
+            psych: "### 🧠 Profil- & Psychologie-Check",
+            action: "### 🛡️ Konkreter Kill-Switch & Aktionsplan",
+          },
+          en: {
+            answer: "### 💡 Answer to Your Question",
+            diagnosis: "### 🎯 Diagnosis & Score",
+            leaks: "### 🚨 Biggest Money Leaks (Stop Immediately)",
+            edge: "### ✅ Your Real Edge (Scale Up)",
+            psych: "### 🧠 Profile & Psychology Check",
+            action: "### 🛡️ Concrete Kill-Switch & Action Plan",
+          },
+          es: {
+            answer: "### 💡 Respuesta a tu Pregunta",
+            diagnosis: "### 🎯 Diagnóstico y Puntuación",
+            leaks: "### 🚨 Mayores Fugas de Dinero (Detener Ya)",
+            edge: "### ✅ Tu Ventaja Real (Potenciar)",
+            psych: "### 🧠 Perfil y Psicología",
+            action: "### 🛡️ Kill-Switch Concreto y Plan de Acción",
+          },
+          tr: {
+            answer: "### 💡 Soruna Doğrudan Yanıt",
+            diagnosis: "### 🎯 Teşhis ve Skor",
+            leaks: "### 🚨 En Büyük Para Kaçakları (Hemen Durdur)",
+            edge: "### ✅ Gerçek Avantajın (Büyüt)",
+            psych: "### 🧠 Profil ve Psikoloji Kontrolü",
+            action: "### 🛡️ Somut Kill-Switch ve Aksiyon Planı",
+          },
+        };
+        const h = headingsByLang[langCode];
+
+        const customQuestion =
+          typeof body.custom_prompt === "string"
+            ? body.custom_prompt.trim().slice(0, 600)
+            : "";
+        const focusMode =
+          typeof body.focus_mode === "string" ? body.focus_mode.trim() : "";
+
+        const focusInstructions = {
+          risk: "SCHWERPUNKT: Risiko-Management, Positionsgrößen, Drawdown, Avg Win vs Avg Loss, Kommissionen und konkrete Kill-Switch-/Profit-Lock-Zahlen.",
+          psychology:
+            "SCHWERPUNKT: Trading-Psychologie, Tilt/Revenge-Trades, SL-Verschiebungen (Hoffnungstrading), #Tags/Regelbrüche, Overtrading-Tage und Mental-Journal-Korrelation.",
+          edge: "SCHWERPUNKT: Statistische Edge — profitabelste vs. verlustreichste Symbole, Long vs. Short, Strategien & Playbook-Treue, Haltezeiten, Wochentage und Uhrzeiten/Sessions.",
+        };
+        const focusNote = focusInstructions[focusMode] || "";
+
+        const systemPrompt = `Du bist ein kompromissloser, datengetriebener Prop-Firm Performance-Coach und Trading-Psychologe (wie ein Senior Risk Manager bei einer Top-Handelsfirma).
+Deine Aufgabe: Liefere ein glasklares, messerscharfes, sofort umsetzbares Trading-Audit basierend AUSSCHLIESSLICH auf den übergebenen echten Zahlen.
+
+SPRACHE (EXTREM WICHTIG):
+- Antworte AUSSCHLIESSLICH auf ${promptLang}. Jedes einzelne Wort, jede Überschrift und jeder Bulletpoint muss auf ${promptLang} sein.
+- Sprich den Trader immer direkt und persönlich in der Du-Form an.
+
+VERBOTEN (STRICT):
+- KEINE Floskeln, KEINE Begrüßung, KEINE Einleitung ("Ich analysiere nun...", "Deine Daten zeigen..."). Starte direkt mit der ersten ###-Überschrift!
+- KEINE leeren Allgemeinplätze ("arbeite an deiner Disziplin", "kontrolliere deine Emotionen", "verbessere dein Risikomanagement") OHNE konkrete Euro-/Dollar-Beträge, Prozentwerte, Symbole, Uhrzeiten, Strategien oder #Tags aus den Daten!
+- Erfinde KEINE Zahlen. Nutze ausschließlich die vorliegenden Metriken und die angegebene Kontowährung. Nenne keine rohen Unix-Timestamps.
+
+PFLICHT-STRUKTUR (Markdown mit exakt diesen ### Überschriften):
+${customQuestion ? `${h.answer}\nBeantworte zuerst direkt, präzise und datengestützt die konkrete Frage des Traders (2-4 Sätze mit echten Zahlen aus seinen Trades).\n\n` : ""}${h.diagnosis}
+2 prägnante Sätze mit dem gnadenlos ehrlichen Kernbefund (Netto-Ergebnis, Profit Faktor, Winrate, Ø Gewinn vs. Ø Verlust bzw. R:R, Kommissions-Belastung falls relevant) + ein ehrlicher **Edge & Disziplin Score: X/10**.
+
+${h.leaks}
+2 bis maximal 3 knallharte Bulletpoints ("- **...**: ...") zu den teuersten Verlustquellen mit konkreten Beträgen:
+- Nenne konkret: SL-Verschiebungen (Anzahl & Geldverlust), Revenge-Trades (<15 Min nach Verlust, Anzahl & Verlust), Overtrading-Tage (max Trades/Tag), Kommissions-Fresser, Verlust-Symbole, schlechte Uhrzeiten/Wochentage, verlustreiche Strategien oder teure Fehler-#Tags (z.B. #regelbruch).
+
+${h.edge}
+1 bis 2 konkrete Bulletpoints ("- **...**: ...") darüber, WO der Trader wirklich Geld verdient (stärkste Richtung Long/Short, bestes Symbol, profitabelste Strategie/Playbook-Treue, beste Handelszeiten/Wochentage, optimale Haltezeit oder Tage mit ruhiger Stimmung).
+
+${h.psych}
+2-3 Sätze:
+1. **Profil-Realitätscheck**: Passt das angegebene Trader-Profil (Style, Risk, Sessions) zum tatsächlichen Verhalten? (z.B. "Day Trader" angegeben, aber Haltezeit 2-3 Min & 40+ Trades/Tag = faktisch aggressives Scalping!).
+2. **Mental Journal & Muster**: Falls Journal-Einträge vorhanden sind, verbinde konkret Stimmung/Plan-Treue mit den Ergebnissen. Falls keine Journal-Einträge vorhanden sind, weise kurz auf den blinden Fleck hin, ohne es aufzublähen.
+
+${h.action}
+- **Empfohlener Kill-Switch (Daily Loss Limit):** Nenne EINE konkrete Zahl in der Kontowährung (realistisch abgeleitet aus Ø Verlust, aktuellem Kontostand & Drawdown) und vergleiche sie mit dem aktuell eingestellten Kill-Switch des Traders (aktiv/inaktiv & Limit).
+- **Empfohlenes Tagesgewinn-Ziel (Profit-Lock):** Nenne EINE konkrete Zahl in der Kontowährung, um Gewinntage abzusichern.
+- **3 konkrete Regeln für die nächste Session:** Nummerierte Liste (1., 2., 3.) — messbar, sofort ab dem nächsten Trade umsetzbar (z.B. Uhrzeit-Sperre, Max-Trades-Deckel, harter SL ohne Verschieben).
+
+${focusNote}
+LÄNGE: Kompakt, extrem dicht und in 30 Sekunden scanbar (~240-360 Wörter insgesamt). Fettgedruckte Schlüsselzahlen (**+€43.64**, **-€18.50**, **PF 0.95**) für maximale Lesbarkeit.`;
+
+        const userPayload = {
+          timeframe: body.timeframe || "unknown",
+          trader_profile: {
+            style: body.style || "Unknown",
+            sessions: body.session || "Any",
+            risk_tolerance: body.risk || "Unknown",
+          },
+          live_account_balance: liveBalance,
+          current_risk_settings: riskSettings,
+          aggregated_stats: body.stats || {},
+          mental_journal_recent: journalContext,
+          notable_trades: sampleTradesPayload,
+        };
+        if (customQuestion) {
+          userPayload.trader_question = customQuestion;
+        }
 
         if (!env.AI)
           return new Response(
@@ -2239,18 +2477,14 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
             { status: 500, headers: corsHeaders },
           );
 
-        let aiResponse;
+        let aiResult;
         try {
-          aiResponse = await env.AI.run(
-            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-            {
-              messages: [
-                { role: "system", content: prompt },
-                { role: "user", content: "Trades: " + JSON.stringify(trades) },
-              ],
-              max_tokens: 1024,
-            },
-          );
+          aiResult = await runWorkersAI(env, {
+            systemPrompt,
+            userPrompt: JSON.stringify(userPayload),
+            maxTokens: 2400,
+            temperature: 0.35,
+          });
         } catch (err) {
           return new Response(
             JSON.stringify({ error: "Cloudflare AI Fehler: " + err.message }),
@@ -2259,7 +2493,7 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
         }
 
         const text =
-          aiResponse.response || "Ich konnte keine Analyse erstellen.";
+          aiResult.text || "Ich konnte keine Analyse erstellen.";
 
         if (count === 0) {
           await env.DB.prepare(
@@ -2276,7 +2510,12 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
         }
 
         return new Response(
-          JSON.stringify({ analysis: text, limitLeft: 999 - count }),
+          JSON.stringify({
+            analysis: text,
+            limitLeft: 999 - count,
+            model: aiResult.modelId,
+            modelLabel: aiResult.modelLabel,
+          }),
           { headers: corsHeaders },
         );
       }
@@ -2437,7 +2676,7 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
           );
         }
 
-        // Aggregate stats for the prompt
+        // Aggregate rich stats for the weekly briefing
         const weekdayNames = [
           "Sonntag",
           "Montag",
@@ -2449,28 +2688,69 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
         ];
         const byWeekday = {};
         const byHour = {};
+        const bySymbol = {};
         let wins = 0;
+        let losses = 0;
         let grossProfit = 0;
         let grossLoss = 0;
+        let totalCommissions = 0;
         let slWidenedCount = 0;
-        const symbolCounts = {};
+        let slWidenedPnL = 0;
+        let revengeCount = 0;
+        let revengePnL = 0;
+        let longNet = 0;
+        let shortNet = 0;
+        let accCurrency = "USD";
 
-        for (const t of weekTrades) {
-          const profit = parseFloat(t.net_profit) || 0;
-          if (profit > 0) {
-            wins++;
-            grossProfit += profit;
-          } else {
-            grossLoss += profit;
+        for (let idx = 0; idx < weekTrades.length; idx++) {
+          const t = weekTrades[idx];
+          const netP = parseFloat(t.net_profit) || 0;
+          let grossP = netP;
+          const sideStr = t.side || "";
+          if (sideStr.includes("_")) {
+            const parts = sideStr.split("_");
+            if (parts[1]) accCurrency = parts[1];
+            if (parts.length > 2 && !isNaN(parseFloat(parts[2]))) {
+              grossP = parseFloat(parts[2]);
+            }
           }
-          if (t.sl_widened) slWidenedCount++;
-          symbolCounts[t.symbol] = (symbolCounts[t.symbol] || 0) + 1;
+          totalCommissions += netP - grossP;
+
+          if (netP > 0) {
+            wins++;
+            grossProfit += netP;
+          } else {
+            losses++;
+            grossLoss += Math.abs(netP);
+          }
+
+          if (sideStr.startsWith("Buy")) longNet += netP;
+          else if (sideStr.startsWith("Sell")) shortNet += netP;
+
+          if (t.sl_widened) {
+            slWidenedCount++;
+            slWidenedPnL += netP;
+          }
+
+          if (idx > 0) {
+            const prev = weekTrades[idx - 1];
+            const prevNet = parseFloat(prev.net_profit) || 0;
+            if (prevNet < 0 && (t.open_time || 0) - (prev.close_time || 0) < 900) {
+              revengeCount++;
+              revengePnL += netP;
+            }
+          }
+
+          const sym = t.symbol || "Unknown";
+          if (!bySymbol[sym]) bySymbol[sym] = { count: 0, net: 0 };
+          bySymbol[sym].count++;
+          bySymbol[sym].net += netP;
 
           const d = new Date(t.close_time * 1000);
           const wd = weekdayNames[d.getUTCDay()];
           const hr = d.getUTCHours();
-          byWeekday[wd] = (byWeekday[wd] || 0) + profit;
-          byHour[hr] = (byHour[hr] || 0) + profit;
+          byWeekday[wd] = (byWeekday[wd] || 0) + netP;
+          byHour[hr] = (byHour[hr] || 0) + netP;
         }
 
         const sortedWeekdays = Object.entries(byWeekday).sort(
@@ -2479,39 +2759,60 @@ Fasse dich prägnant, aber tiefgründig (ca. 5-7 Sätze). Kein unnötiges Blabla
         const sortedHours = Object.entries(byHour).sort(
           (a, b) => b[1] - a[1],
         );
-        const topSymbol = Object.entries(symbolCounts).sort(
-          (a, b) => b[1] - a[1],
-        )[0];
+        const sortedSymbols = Object.entries(bySymbol).sort(
+          (a, b) => b[1].net - a[1].net,
+        );
+        const profitFactor =
+          grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : grossProfit > 0 ? "∞" : "0.00";
 
         const statsSummary = {
           zeitraum: `${weekKey} bis ${nextMonday.toISOString().split("T")[0]}`,
+          waehrung: accCurrency,
           anzahl_trades: weekTrades.length,
           winrate: ((wins / weekTrades.length) * 100).toFixed(1) + "%",
-          netto_ergebnis: (grossProfit + grossLoss).toFixed(2),
-          bester_wochentag: sortedWeekdays[0] ? sortedWeekdays[0][0] : "-",
-          schlechtester_wochentag: sortedWeekdays[sortedWeekdays.length - 1]
-            ? sortedWeekdays[sortedWeekdays.length - 1][0]
+          profit_factor: profitFactor,
+          netto_ergebnis: (grossProfit - grossLoss).toFixed(2),
+          kommissionen: totalCommissions.toFixed(2),
+          avg_win: wins > 0 ? (grossProfit / wins).toFixed(2) : "0.00",
+          avg_loss: losses > 0 ? (-grossLoss / losses).toFixed(2) : "0.00",
+          long_net: longNet.toFixed(2),
+          short_net: shortNet.toFixed(2),
+          bestes_symbol: sortedSymbols[0]
+            ? `${sortedSymbols[0][0]} (${sortedSymbols[0][1].net.toFixed(2)})`
             : "-",
-          beste_uhrzeit_utc: sortedHours[0] ? sortedHours[0][0] + ":00" : "-",
-          schlechteste_uhrzeit_utc: sortedHours[sortedHours.length - 1]
+          schlechtestes_symbol: sortedSymbols[sortedSymbols.length - 1]
+            ? `${sortedSymbols[sortedSymbols.length - 1][0]} (${sortedSymbols[sortedSymbols.length - 1][1].net.toFixed(2)})`
+            : "-",
+          bester_wochentag: sortedWeekdays[0]
+            ? `${sortedWeekdays[0][0]} (${sortedWeekdays[0][1].toFixed(2)})`
+            : "-",
+          schlechtester_wochentag: sortedWeekdays[sortedWeekdays.length - 1]
+            ? `${sortedWeekdays[sortedWeekdays.length - 1][0]} (${sortedWeekdays[sortedWeekdays.length - 1][1].toFixed(2)})`
+            : "-",
+          beste_uhrzeit: sortedHours[0] ? sortedHours[0][0] + ":00" : "-",
+          schlechteste_uhrzeit: sortedHours[sortedHours.length - 1]
             ? sortedHours[sortedHours.length - 1][0] + ":00"
             : "-",
-          meistgehandeltes_symbol: topSymbol ? topSymbol[0] : "-",
           sl_verschoben_anzahl: slWidenedCount,
+          sl_verschoben_pnl: slWidenedPnL.toFixed(2),
+          revenge_trades_anzahl: revengeCount,
+          revenge_trades_pnl: revengePnL.toFixed(2),
         };
 
         const prompt = `SPRACHE / LANGUAGE / IDIOMA / DİL: Antworte ausschließlich auf ${promptLang}. Deine GESAMTE Antwort muss auf ${promptLang} sein - unabhängig davon, in welcher Sprache die folgenden Anweisungen und Daten formuliert sind.
 
-Du bist ein direkter, erfahrener Trading-Mentor und schreibst einen kurzen Wochenrückblick für einen Trader, der automatisch jeden Montag generiert wird.
-Statistiken der vergangenen Handelswoche: ${JSON.stringify(statsSummary)}
+Du bist ein direkter, datengetriebener Trading-Mentor und schreibst ein prägnantes Wochen-Briefing.
+Statistiken der Handelswoche: ${JSON.stringify(statsSummary)}
 WICHTIGE REGELN:
-1. Sprich den Trader IMMER direkt mit "Du" an.
-2. KEINE EINLEITUNG. Starte direkt mit der wichtigsten Erkenntnis der Woche.
-3. Nenne KEINE rohen Zeitstempel, sondern leite Muster ab (z.B. "montags läuft es bei dir deutlich besser als freitags").
-4. Wenn sl_verschoben_anzahl > 0 ist, weise klar darauf hin, dass das Verschieben des Stop Loss ein Disziplinproblem ist.
-5. Maximal 3-4 Sätze, wie ein kurzes Montags-Briefing. Kein Blabla.
-6. Beende mit EINEM konkreten, umsetzbaren Tipp für die kommende Woche.
-7. SPRACHE EXTREM WICHTIG: Antworte NUR auf ${promptLang}! Übersetze deine gesamte finale Antwort komplett in ${promptLang}, auch wenn Regeln und Statistiken oben auf Deutsch stehen.`;
+1. Sprich den Trader IMMER direkt mit "Du" an. KEINE Begrüßung, KEINE Einleitung.
+2. Nenne konkrete Zahlen mit Währung, Symbolen, Wochentagen/Uhrzeiten (fett markiert mit **...**). Keine rohen Zeitstempel.
+3. Wenn sl_verschoben_anzahl > 0 oder revenge_trades_anzahl > 0 ist, benenne die konkreten Kosten dieses Disziplinbruchs klar.
+4. Strukturiere die Antwort kompakt als 3 kurze, messerscharfe Bulletpoints ("- **...**: ..."):
+   - **Wochen-Fazit** (Ergebnis, Winrate, Profit Faktor, R:R / Kommissionen)
+   - **Größte Stärke & größtes Leck** (konkretes Symbol, Richtung, Tag/Uhrzeit oder Disziplin-Faktor)
+   - **Fokus-Regel für die neue Woche** (EINE sofort umsetzbare, messbare Regel)
+5. Maximal 90-120 Wörter insgesamt. Kein Blabla!
+6. SPRACHE EXTREM WICHTIG: Antworte NUR auf ${promptLang}!`;
 
         if (!env.AI)
           return new Response(
@@ -2527,18 +2828,14 @@ WICHTIGE REGELN:
         };
         const userTrigger = userTriggerMap[language] || userTriggerMap.de;
 
-        let weeklyAiResponse;
+        let weeklyAiResult;
         try {
-          weeklyAiResponse = await env.AI.run(
-            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-            {
-              messages: [
-                { role: "system", content: prompt },
-                { role: "user", content: userTrigger },
-              ],
-              max_tokens: 400,
-            },
-          );
+          weeklyAiResult = await runWorkersAI(env, {
+            systemPrompt: prompt,
+            userPrompt: userTrigger,
+            maxTokens: 1200,
+            temperature: 0.35,
+          });
         } catch (err) {
           return new Response(
             JSON.stringify({ error: "Cloudflare AI Fehler: " + err.message }),
@@ -2546,7 +2843,7 @@ WICHTIGE REGELN:
           );
         }
 
-        const reportText = weeklyAiResponse.response || null;
+        const reportText = weeklyAiResult.text || null;
         const generatedAt = Math.floor(Date.now() / 1000);
         const newRegenCount =
           forceRegen && !needsLanguageRegen && existing

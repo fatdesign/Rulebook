@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rulebook AI - Dashboard</title>
     <link rel="icon" type="image/png" href="assets/rulebook_logo_quantum_small.png" />
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=7" />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap"
       rel="stylesheet"
@@ -1502,6 +1502,11 @@
                         ></i>
                         <h3 data-i18n="ai_title">AI Trading Coach</h3>
                         <span
+                          id="ai-model-badge"
+                          class="coach-model-badge"
+                          title="Cloudflare Workers AI"
+                        >Gemma 4 26B</span>
+                        <span
                           id="ai-limit"
                           class="ai-limit"
                           style="
@@ -1658,6 +1663,24 @@
                             Today
                           </option>
                         </select>
+                      </div>
+
+                      <div class="coach-focus-bar" id="coach-focus-bar">
+                        <button type="button" class="coach-focus-chip active" data-focus="all" data-i18n="ai_focus_all">📊 Gesamt-Audit</button>
+                        <button type="button" class="coach-focus-chip" data-focus="risk" data-i18n="ai_focus_risk">🛡️ Risk &amp; Kill-Switch</button>
+                        <button type="button" class="coach-focus-chip" data-focus="psychology" data-i18n="ai_focus_psych">🧠 Psychologie &amp; Tilt</button>
+                        <button type="button" class="coach-focus-chip" data-focus="edge" data-i18n="ai_focus_edge">⚡ Edge &amp; Timing</button>
+                      </div>
+
+                      <div class="coach-prompt-wrap">
+                        <input
+                          type="text"
+                          id="coach-prompt-input"
+                          class="coach-prompt-input"
+                          placeholder="Optionale Frage an den Coach (z.B. Warum verliere ich nachmittags?)..."
+                          data-i18n-placeholder="ai_prompt_ph"
+                          maxlength="500"
+                        />
                       </div>
 
                       <div
@@ -3100,6 +3123,6 @@
         </div>
       </div>
     </div>
-    <script src="app.js?v=32"></script>
+    <script src="app.js?v=33"></script>
   </body>
 </html>

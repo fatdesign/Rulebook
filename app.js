@@ -46,8 +46,13 @@ const i18n = {
     ai_title: "KI Trading Coach",
     ai_btn: "Coach nach Analyse fragen",
     ai_placeholder:
-      "Klicke auf den Button, um eine ehrliche und hilfreiche Analyse deiner letzten Trades zu erhalten.",
-    ai_loading: "Konsultiere den KI Coach...",
+      "Klicke auf den Button, um ein datengestütztes Audit deiner Trades inkl. Geld-Lecks, Edge & konkretem Kill-Switch zu erhalten.",
+    ai_loading: "Analysiere deine Trades mit Gemma 4...",
+    ai_prompt_ph: "Optionale Frage an den Coach (z.B. Warum verliere ich nachmittags?)...",
+    ai_focus_all: "📊 Gesamt-Audit",
+    ai_focus_risk: "🛡️ Risk & Kill-Switch",
+    ai_focus_psych: "🧠 Psychologie & Tilt",
+    ai_focus_edge: "⚡ Edge & Timing",
     tilt_sub: "Revenge Trades (< 15 mins nach Verlust)",
     killswitch_sub: "EA blockiert Trades bei Tagesverlust-Limit",
     profitlimit_sub: "EA sichert Gewinne & blockiert Trades bei Tagesziel",
@@ -384,8 +389,13 @@ const i18n = {
     ai_title: "AI Trading Coach",
     ai_btn: "Ask Coach for Analysis",
     ai_placeholder:
-      "Click the button above to get a harsh but helpful AI analysis of your recent trades.",
-    ai_loading: "Consulting the AI Coach...",
+      "Click the button above for a data-backed trading audit with money leaks, edge breakdown, and a concrete kill-switch.",
+    ai_loading: "Analyzing your trades with Gemma 4...",
+    ai_prompt_ph: "Optional question for the coach (e.g., Why do I lose in the afternoon?)...",
+    ai_focus_all: "📊 Full Audit",
+    ai_focus_risk: "🛡️ Risk & Kill-Switch",
+    ai_focus_psych: "🧠 Psychology & Tilt",
+    ai_focus_edge: "⚡ Edge & Timing",
     tilt_sub: "Revenge Trades (< 15 mins after loss)",
     killswitch_sub: "EA blocks trades at daily loss limit",
     profitlimit_sub: "EA locks profits & stops trading at daily target",
@@ -722,8 +732,13 @@ const i18n = {
     ai_title: "Coach de Trading IA",
     ai_btn: "Pedir Análisis al Coach",
     ai_placeholder:
-      "Haz clic en el botón de arriba para obtener un análisis honesto de tus operaciones recientes.",
-    ai_loading: "Consultando al Coach IA...",
+      "Haz clic arriba para obtener una auditoría basada en datos con fugas de capital, tu ventaja real y un kill-switch concreto.",
+    ai_loading: "Analizando tus operaciones con Gemma 4...",
+    ai_prompt_ph: "Pregunta opcional para el coach (ej. ¿Por qué pierdo por la tarde?)...",
+    ai_focus_all: "📊 Auditoría Total",
+    ai_focus_risk: "🛡️ Riesgo y Kill-Switch",
+    ai_focus_psych: "🧠 Psicología y Tilt",
+    ai_focus_edge: "⚡ Ventaja y Timing",
     tilt_sub: "Operaciones de Revancha (< 15 mins post-pérdida)",
     killswitch_sub: "El EA bloquea trades al llegar al límite diario",
     profitlimit_sub: "El EA asegura ganancias y bloquea trades al objetivo diario",
@@ -1059,8 +1074,13 @@ const i18n = {
     ai_title: "Yapay Zeka Koçu",
     ai_btn: "Koçtan Analiz İste",
     ai_placeholder:
-      "Son işlemlerinizin dürüst ve faydalı bir analizini almak için yukarıdaki düğmeye tıklayın.",
-    ai_loading: "Yapay Zeka Koçuna Danışılıyor...",
+      "İşlemlerinin veri odaklı denetimini, para kaçaklarını, gerçek avantajını ve somut kill-switch önerisini almak için tıkla.",
+    ai_loading: "İşlemlerin Gemma 4 ile analiz ediliyor...",
+    ai_prompt_ph: "Koça isteğe bağlı soru sor (ör. Öğleden sonra neden kaybediyorum?)...",
+    ai_focus_all: "📊 Tam Denetim",
+    ai_focus_risk: "🛡️ Risk & Kill-Switch",
+    ai_focus_psych: "🧠 Psikoloji & Tilt",
+    ai_focus_edge: "⚡ Avantaj & Zamanlama",
     tilt_sub: "İntikam İşlemleri (Kayıptan < 15 dk sonra)",
     killswitch_sub: "Günlük kayıp limitinde işlemleri durdurur",
     heatmap_sub: "En çok ne zaman kazanıyorsun?",
@@ -4566,8 +4586,136 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function escapeCoachHtml(str) {
+    return String(str || "").replace(
+      /[&<>'"]/g,
+      (ch) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "'": "&#39;",
+          '"': "&quot;",
+        })[ch] || ch,
+    );
+  }
+
+  function formatCoachInline(escapedText) {
+    return escapedText
+      .replace(/`([^`]+)`/g, '<code class="coach-inline-code">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  }
+
+  function renderSafeCoachMarkdown(rawText, asSections = true) {
+    const safe = escapeCoachHtml(rawText || "");
+    const lines = safe.split(/\r?\n/);
+
+    const sections = [];
+    let currentSection = { title: null, lines: [] };
+
+    for (const line of lines) {
+      const headingMatch = line.match(/^\s*#{1,4}\s+(.+)$/);
+      if (asSections && headingMatch) {
+        if (currentSection.title !== null || currentSection.lines.some((l) => l.trim() !== "")) {
+          sections.push(currentSection);
+        }
+        currentSection = { title: headingMatch[1].trim(), lines: [] };
+      } else {
+        currentSection.lines.push(line);
+      }
+    }
+    if (currentSection.title !== null || currentSection.lines.some((l) => l.trim() !== "")) {
+      sections.push(currentSection);
+    }
+
+    function renderLinesBlock(blockLines) {
+      let html = "";
+      let listMode = null; // "ul" | "ol" | null
+
+      const closeList = () => {
+        if (listMode === "ul") html += "</ul>";
+        else if (listMode === "ol") html += "</ol>";
+        listMode = null;
+      };
+
+      for (const rawLine of blockLines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) {
+          closeList();
+          continue;
+        }
+        const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+        const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
+        if (ulMatch) {
+          if (listMode !== "ul") {
+            closeList();
+            html += '<ul class="coach-list">';
+            listMode = "ul";
+          }
+          html += `<li>${formatCoachInline(ulMatch[1])}</li>`;
+        } else if (olMatch) {
+          if (listMode !== "ol") {
+            closeList();
+            html += '<ol class="coach-ol">';
+            listMode = "ol";
+          }
+          html += `<li>${formatCoachInline(olMatch[1])}</li>`;
+        } else {
+          closeList();
+          const hFallback = trimmed.match(/^#{1,4}\s+(.+)$/);
+          if (hFallback) {
+            html += `<h4 class="coach-section-title">${formatCoachInline(hFallback[1])}</h4>`;
+          } else {
+            html += `<p>${formatCoachInline(trimmed)}</p>`;
+          }
+        }
+      }
+      closeList();
+      return html;
+    }
+
+    if (!asSections || (sections.length === 1 && sections[0].title === null)) {
+      return renderLinesBlock(lines);
+    }
+
+    return `<div class="coach-report">${sections
+      .map((sec) => {
+        const titleHtml = sec.title
+          ? `<h4 class="coach-section-title">${formatCoachInline(sec.title)}</h4>`
+          : "";
+        return `<div class="coach-section">${titleHtml}${renderLinesBlock(sec.lines)}</div>`;
+      })
+      .join("")}</div>`;
+  }
+  window.renderSafeCoachMarkdown = renderSafeCoachMarkdown;
+
   const aiBtn = document.getElementById("ai-btn");
   const aiContent = document.getElementById("ai-content");
+  const coachFocusBar = document.getElementById("coach-focus-bar");
+  const coachPromptInput = document.getElementById("coach-prompt-input");
+  let activeCoachFocus = "all";
+
+  if (coachFocusBar) {
+    coachFocusBar.querySelectorAll(".coach-focus-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        coachFocusBar
+          .querySelectorAll(".coach-focus-chip")
+          .forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeCoachFocus = chip.getAttribute("data-focus") || "all";
+      });
+    });
+  }
+
+  if (coachPromptInput && aiBtn) {
+    coachPromptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !aiBtn.disabled) {
+        e.preventDefault();
+        aiBtn.click();
+      }
+    });
+  }
 
   if (aiBtn) {
     aiBtn.addEventListener("click", async () => {
@@ -4578,7 +4726,7 @@ document.addEventListener("DOMContentLoaded", () => {
       aiBtn.disabled = true;
       if (globalLang) {
         const lang = globalLang.value;
-        aiContent.innerHTML = `<div class="skeleton-loader"></div><div class="skeleton-loader" style="width: 80%"></div><p class="ai-placeholder-text">${i18n[lang] ? i18n[lang].ai_loading : "Consulting the AI Coach..."}</p>`;
+        aiContent.innerHTML = `<div class="skeleton-loader"></div><div class="skeleton-loader" style="width: 80%"></div><p class="ai-placeholder-text">${i18n[lang] ? i18n[lang].ai_loading : "Analyzing your trades with Gemma 4..."}</p>`;
       }
 
       try {
@@ -4637,40 +4785,413 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         }
 
-        // Calculate basic stats for the exact trades to be analyzed
+        // Compute comprehensive, 100% accurate aggregated analytics over ALL trades in scope
+        const ascTrades = [...tradesToAnalyze].sort(compareTradesAsc);
+        const curSym = window.currentCurSym || "$";
+        const curCode = window.accCurrency || "USD";
+        const weekdayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
         let aiWins = 0, aiLosses = 0;
         let aiGrossWin = 0, aiGrossLoss = 0;
+        let aiNetProfit = 0, aiTotalComm = 0;
         let aiTotalHoldWins = 0, aiTotalHoldLosses = 0;
-        let aiGrossP = 0;
-        
-        tradesToAnalyze.forEach(t => {
-          const netP = parseFloat(t.net_profit);
-          const grossP = t.gross_profit !== undefined ? parseFloat(t.gross_profit) : netP;
-          const holdSec = t.close_time - t.open_time;
-          if (grossP > 0) {
+        let largestWin = 0, largestLoss = 0;
+        let runningEq = 0, peakEq = 0, maxDrawdown = 0;
+        let curWinStreak = 0, maxWinStreak = 0;
+        let curLossStreak = 0, maxLossStreak = 0;
+        let slWidenedTrades = 0, slWidenedShifts = 0, slWidenedPnL = 0;
+        let revengeTrades = 0, revengeWins = 0, revengePnL = 0;
+        let newsTradesCount = 0, newsWins = 0, newsPnL = 0;
+
+        const dirStats = {
+          long: { count: 0, wins: 0, net: 0 },
+          short: { count: 0, wins: 0, net: 0 },
+        };
+        const symbolMap = {};
+        const weekdayMap = {};
+        const hourMap = {};
+        const sessionMap = {
+          Asia_00_07: { count: 0, wins: 0, net: 0 },
+          London_08_13: { count: 0, wins: 0, net: 0 },
+          NewYork_14_21: { count: 0, wins: 0, net: 0 },
+          AfterHours_22_23: { count: 0, wins: 0, net: 0 },
+        };
+        const dayMap = {};
+        const strategyMap = {};
+        const tagMap = {};
+
+        const stratDefsById = {};
+        (window.strategyDefs || []).forEach((s) => {
+          stratDefsById[s.id] = s;
+        });
+
+        ascTrades.forEach((t, idx) => {
+          const netP = parseFloat(t.net_profit) || 0;
+          const grossP =
+            t.gross_profit !== undefined ? parseFloat(t.gross_profit) : netP;
+          const comm = parseFloat(t.commission) || parseFloat((netP - grossP).toFixed(2));
+          const holdSec = Math.max(0, (t.close_time || 0) - (t.open_time || 0));
+          const isWin = grossP > 0;
+
+          aiNetProfit += netP;
+          aiTotalComm += comm;
+
+          if (isWin) {
             aiWins++;
             aiGrossWin += grossP;
             aiTotalHoldWins += holdSec;
-          } else if (grossP <= 0) {
+            curWinStreak++;
+            curLossStreak = 0;
+            if (curWinStreak > maxWinStreak) maxWinStreak = curWinStreak;
+          } else {
             aiLosses++;
             aiGrossLoss += Math.abs(grossP);
-            aiTotalHoldLosses += Math.max(0, holdSec);
+            aiTotalHoldLosses += holdSec;
+            curLossStreak++;
+            curWinStreak = 0;
+            if (curLossStreak > maxLossStreak) maxLossStreak = curLossStreak;
+          }
+
+          if (netP > largestWin) largestWin = netP;
+          if (netP < largestLoss) largestLoss = netP;
+
+          runningEq += netP;
+          if (runningEq > peakEq) peakEq = runningEq;
+          if (peakEq - runningEq > maxDrawdown) maxDrawdown = peakEq - runningEq;
+
+          const sideStr = String(t.side || "");
+          if (sideStr.startsWith("Buy")) {
+            dirStats.long.count++;
+            if (isWin) dirStats.long.wins++;
+            dirStats.long.net += netP;
+          } else if (sideStr.startsWith("Sell")) {
+            dirStats.short.count++;
+            if (isWin) dirStats.short.wins++;
+            dirStats.short.net += netP;
+          }
+
+          const slShifts = parseInt(t.sl_widened || 0);
+          if (slShifts > 0) {
+            slWidenedTrades++;
+            slWidenedShifts += slShifts;
+            slWidenedPnL += netP;
+          }
+
+          if (idx > 0) {
+            const prev = ascTrades[idx - 1];
+            const prevGross =
+              prev.gross_profit !== undefined
+                ? parseFloat(prev.gross_profit)
+                : parseFloat(prev.net_profit || 0);
+            if (prevGross < 0 && (t.open_time || 0) - (prev.close_time || 0) < 900) {
+              revengeTrades++;
+              if (isWin) revengeWins++;
+              revengePnL += netP;
+            }
+          }
+
+          if (
+            window._newsCorrelationTaggedTickets &&
+            window._newsCorrelationTaggedTickets.has(String(t.ticket))
+          ) {
+            newsTradesCount++;
+            if (isWin) newsWins++;
+            newsPnL += netP;
+          }
+
+          const sym = t.symbol || "Unknown";
+          if (!symbolMap[sym]) symbolMap[sym] = { count: 0, wins: 0, net: 0 };
+          symbolMap[sym].count++;
+          if (isWin) symbolMap[sym].wins++;
+          symbolMap[sym].net += netP;
+
+          const d = new Date((t.close_time || 0) * 1000);
+          const wd = weekdayLabels[d.getUTCDay()];
+          if (!weekdayMap[wd]) weekdayMap[wd] = { count: 0, wins: 0, net: 0 };
+          weekdayMap[wd].count++;
+          if (isWin) weekdayMap[wd].wins++;
+          weekdayMap[wd].net += netP;
+
+          const hr = d.getUTCHours();
+          const hrKey = `${String(hr).padStart(2, "0")}:00`;
+          if (!hourMap[hrKey]) hourMap[hrKey] = { count: 0, wins: 0, net: 0 };
+          hourMap[hrKey].count++;
+          if (isWin) hourMap[hrKey].wins++;
+          hourMap[hrKey].net += netP;
+
+          const sessKey =
+            hr < 8
+              ? "Asia_00_07"
+              : hr < 14
+                ? "London_08_13"
+                : hr < 22
+                  ? "NewYork_14_21"
+                  : "AfterHours_22_23";
+          sessionMap[sessKey].count++;
+          if (isWin) sessionMap[sessKey].wins++;
+          sessionMap[sessKey].net += netP;
+
+          const dayKey = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+          if (!dayMap[dayKey]) dayMap[dayKey] = { date: dayKey, count: 0, net: 0 };
+          dayMap[dayKey].count++;
+          dayMap[dayKey].net += netP;
+
+          // Strategy + Playbook Checklist Compliance
+          const stratId = window.tradeStrategyMap ? window.tradeStrategyMap[t.ticket] : null;
+          if (stratId && stratDefsById[stratId]) {
+            const stratObj = stratDefsById[stratId];
+            const sName = stratObj.name || "Unnamed";
+            if (!strategyMap[sName]) {
+              strategyMap[sName] = {
+                count: 0,
+                wins: 0,
+                net: 0,
+                complianceSum: 0,
+                complianceGraded: 0,
+              };
+            }
+            strategyMap[sName].count++;
+            if (isWin) strategyMap[sName].wins++;
+            strategyMap[sName].net += netP;
+
+            if (
+              stratObj.checklist &&
+              stratObj.checklist.length > 0 &&
+              window.tradeChecklistMap &&
+              window.tradeChecklistMap[t.ticket]
+            ) {
+              const resMap = window.tradeChecklistMap[t.ticket];
+              const graded = stratObj.checklist.filter((it) => resMap[it.id] !== undefined);
+              if (graded.length > 0) {
+                const passed = graded.filter((it) => resMap[it.id]).length;
+                strategyMap[sName].complianceSum += (passed / graded.length) * 100;
+                strategyMap[sName].complianceGraded++;
+              }
+            }
+          }
+
+          // Extract ALL #hashtags across the ENTIRE selected scope (not just today!)
+          const noteText =
+            (window.tradeNotesMap && window.tradeNotesMap[t.ticket]) || t.comment || "";
+          if (noteText) {
+            const tags = noteText.match(/#[a-zA-Z0-9_äöüÄÖÜß-]+/g) || [];
+            const uniqueTags = [...new Set(tags.map((tg) => tg.toLowerCase()))];
+            uniqueTags.forEach((tg) => {
+              if (!tagMap[tg]) tagMap[tg] = { count: 0, wins: 0, net: 0 };
+              tagMap[tg].count++;
+              if (isWin) tagMap[tg].wins++;
+              tagMap[tg].net += netP;
+            });
           }
         });
-        
-        const aiTotalWinLoss = aiWins + aiLosses;
-        const aiWinrate = aiTotalWinLoss > 0 ? (aiWins / aiTotalWinLoss) * 100 : 0;
-        const aiProfitFactor = aiGrossLoss === 0 ? aiGrossWin : aiGrossWin / aiGrossLoss;
+
+        const aiTotal = ascTrades.length;
+        const aiWinrate = aiTotal > 0 ? (aiWins / aiTotal) * 100 : 0;
+        const aiProfitFactor =
+          aiGrossLoss === 0 ? (aiGrossWin > 0 ? 99.99 : 0) : aiGrossWin / aiGrossLoss;
+        const aiAvgWin = aiWins > 0 ? aiGrossWin / aiWins : 0;
+        const aiAvgLoss = aiLosses > 0 ? aiGrossLoss / aiLosses : 0;
         const aiAvgHoldWin = aiWins > 0 ? aiTotalHoldWins / aiWins : 0;
         const aiAvgHoldLoss = aiLosses > 0 ? aiTotalHoldLosses / aiLosses : 0;
+        const holdRatio = aiAvgHoldLoss > 0 ? aiAvgHoldWin / aiAvgHoldLoss : 0;
+
+        const daysArr = Object.values(dayMap);
+        const greenDays = daysArr.filter((d) => d.net > 0).length;
+        const redDays = daysArr.filter((d) => d.net < 0).length;
+        const bestDayObj = [...daysArr].sort((a, b) => b.net - a.net)[0] || null;
+        const worstDayObj = [...daysArr].sort((a, b) => a.net - b.net)[0] || null;
+        const busiestDayObj = [...daysArr].sort((a, b) => b.count - a.count)[0] || null;
+
+        const allAscRef =
+          window.currentAllTradesAsc ||
+          [...(window.currentAllTrades || ascTrades)].sort(compareTradesAsc);
+        const scopeGainStats = calculatePeriodGainPct(
+          ascTrades,
+          allAscRef,
+          window.currentAllTradesIdxMap,
+        );
+
+        const summarizeBucketMap = (mapObj, limit = 8) =>
+          Object.entries(mapObj)
+            .map(([k, v]) => ({
+              name: k,
+              count: v.count,
+              winratePct: v.count > 0 ? parseFloat(((v.wins / v.count) * 100).toFixed(1)) : 0,
+              netPnL: parseFloat(v.net.toFixed(2)),
+              ...(v.complianceGraded > 0
+                ? {
+                    playbookCompliancePct: parseFloat(
+                      (v.complianceSum / v.complianceGraded).toFixed(1),
+                    ),
+                  }
+                : {}),
+            }))
+            .sort((a, b) => Math.abs(b.netPnL) - Math.abs(a.netPnL))
+            .slice(0, limit);
+
+        const hoursList = Object.entries(hourMap).map(([hr, v]) => ({
+          hour: hr,
+          count: v.count,
+          winratePct: v.count > 0 ? parseFloat(((v.wins / v.count) * 100).toFixed(1)) : 0,
+          netPnL: parseFloat(v.net.toFixed(2)),
+        }));
+        const bestHours = [...hoursList]
+          .filter((x) => x.netPnL > 0)
+          .sort((a, b) => b.netPnL - a.netPnL)
+          .slice(0, 3);
+        const worstHours = [...hoursList]
+          .filter((x) => x.netPnL < 0)
+          .sort((a, b) => a.netPnL - b.netPnL)
+          .slice(0, 3);
+
+        const activeSessions = {};
+        Object.entries(sessionMap).forEach(([k, v]) => {
+          if (v.count > 0) {
+            activeSessions[k] = {
+              count: v.count,
+              winratePct: parseFloat(((v.wins / v.count) * 100).toFixed(1)),
+              netPnL: parseFloat(v.net.toFixed(2)),
+            };
+          }
+        });
 
         const scopedStats = {
-          totalTrades: tradesToAnalyze.length,
-          winrate: parseFloat(aiWinrate.toFixed(1)),
+          currency: `${curCode} (${curSym})`,
+          totalTrades: aiTotal,
+          wins: aiWins,
+          losses: aiLosses,
+          winratePct: parseFloat(aiWinrate.toFixed(1)),
+          netProfit: parseFloat(aiNetProfit.toFixed(2)),
+          grossProfit: parseFloat(aiGrossWin.toFixed(2)),
+          grossLoss: parseFloat((-aiGrossLoss).toFixed(2)),
+          totalCommissions: parseFloat(aiTotalComm.toFixed(2)),
           profitFactor: parseFloat(aiProfitFactor.toFixed(2)),
+          expectancyPerTrade: aiTotal > 0 ? parseFloat((aiNetProfit / aiTotal).toFixed(2)) : 0,
+          avgWin: parseFloat(aiAvgWin.toFixed(2)),
+          avgLoss: parseFloat((-aiAvgLoss).toFixed(2)),
+          rewardRiskRatio: aiAvgLoss > 0 ? parseFloat((aiAvgWin / aiAvgLoss).toFixed(2)) : null,
+          largestWin: parseFloat(largestWin.toFixed(2)),
+          largestLoss: parseFloat(largestLoss.toFixed(2)),
+          maxDrawdown: parseFloat((-maxDrawdown).toFixed(2)),
+          startBalance: scopeGainStats ? scopeGainStats.startingBalance : null,
+          endBalance: scopeGainStats ? scopeGainStats.endingBalance : null,
+          gainPct:
+            scopeGainStats && Number.isFinite(scopeGainStats.gainPct)
+              ? parseFloat(scopeGainStats.gainPct.toFixed(2))
+              : null,
+          tradingDays: daysArr.length,
+          greenDays,
+          redDays,
+          avgTradesPerDay:
+            daysArr.length > 0 ? parseFloat((aiTotal / daysArr.length).toFixed(1)) : 0,
+          busiestDay: busiestDayObj
+            ? {
+                date: busiestDayObj.date,
+                trades: busiestDayObj.count,
+                netPnL: parseFloat(busiestDayObj.net.toFixed(2)),
+              }
+            : null,
+          bestDay: bestDayObj
+            ? {
+                date: bestDayObj.date,
+                trades: bestDayObj.count,
+                netPnL: parseFloat(bestDayObj.net.toFixed(2)),
+              }
+            : null,
+          worstDay: worstDayObj
+            ? {
+                date: worstDayObj.date,
+                trades: worstDayObj.count,
+                netPnL: parseFloat(worstDayObj.net.toFixed(2)),
+              }
+            : null,
           avgHoldWin: window.formatHoldTime ? window.formatHoldTime(aiAvgHoldWin) : aiAvgHoldWin,
           avgHoldLoss: window.formatHoldTime ? window.formatHoldTime(aiAvgHoldLoss) : aiAvgHoldLoss,
+          holdWinToLossRatio: parseFloat(holdRatio.toFixed(2)),
+          maxConsecutiveWins: maxWinStreak,
+          maxConsecutiveLosses: maxLossStreak,
+          slWidening: {
+            tradesWithSlWidened: slWidenedTrades,
+            totalSlShifts: slWidenedShifts,
+            netPnLOnSlWidenedTrades: parseFloat(slWidenedPnL.toFixed(2)),
+          },
+          revengeTrading: {
+            count: revengeTrades,
+            winratePct:
+              revengeTrades > 0 ? parseFloat(((revengeWins / revengeTrades) * 100).toFixed(1)) : 0,
+            netPnL: parseFloat(revengePnL.toFixed(2)),
+          },
+          longVsShort: {
+            long: {
+              count: dirStats.long.count,
+              winratePct:
+                dirStats.long.count > 0
+                  ? parseFloat(((dirStats.long.wins / dirStats.long.count) * 100).toFixed(1))
+                  : 0,
+              netPnL: parseFloat(dirStats.long.net.toFixed(2)),
+            },
+            short: {
+              count: dirStats.short.count,
+              winratePct:
+                dirStats.short.count > 0
+                  ? parseFloat(((dirStats.short.wins / dirStats.short.count) * 100).toFixed(1))
+                  : 0,
+              netPnL: parseFloat(dirStats.short.net.toFixed(2)),
+            },
+          },
+          bySymbol: summarizeBucketMap(symbolMap, 6),
+          byWeekday: summarizeBucketMap(weekdayMap, 7),
+          bySessionServerTime: activeSessions,
+          bestHoursServerTime: bestHours,
+          worstHoursServerTime: worstHours,
+          byStrategy: summarizeBucketMap(strategyMap, 8),
+          byHashtag: summarizeBucketMap(tagMap, 10),
+          ...(newsTradesCount > 0
+            ? {
+                preHighImpactNewsTrades: {
+                  count: newsTradesCount,
+                  winratePct: parseFloat(((newsWins / newsTradesCount) * 100).toFixed(1)),
+                  netPnL: parseFloat(newsPnL.toFixed(2)),
+                },
+              }
+            : {}),
         };
+
+        const toCompactTrade = (t) => {
+          const d = new Date((t.close_time || 0) * 1000);
+          const stratId = window.tradeStrategyMap ? window.tradeStrategyMap[t.ticket] : null;
+          const stratName =
+            stratId && stratDefsById[stratId] ? stratDefsById[stratId].name : null;
+          const note =
+            (window.tradeNotesMap && window.tradeNotesMap[t.ticket]) || t.comment || null;
+          const holdSec = Math.max(0, (t.close_time || 0) - (t.open_time || 0));
+          const obj = {
+            date: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`,
+            symbol: t.symbol,
+            side: t.side,
+            vol: t.volume,
+            net: parseFloat((parseFloat(t.net_profit) || 0).toFixed(2)),
+            hold: window.formatHoldTime ? window.formatHoldTime(holdSec) : `${holdSec}s`,
+          };
+          if (parseInt(t.sl_widened || 0) > 0) obj.sl_widened = parseInt(t.sl_widened);
+          if (stratName) obj.strategy = stratName;
+          if (note) obj.note = String(note).slice(0, 80);
+          return obj;
+        };
+
+        const worstLosses = [...ascTrades]
+          .filter((t) => (parseFloat(t.net_profit) || 0) < 0)
+          .sort((a, b) => (parseFloat(a.net_profit) || 0) - (parseFloat(b.net_profit) || 0))
+          .slice(0, 6)
+          .map(toCompactTrade);
+        const bestWins = [...ascTrades]
+          .filter((t) => (parseFloat(t.net_profit) || 0) > 0)
+          .sort((a, b) => (parseFloat(b.net_profit) || 0) - (parseFloat(a.net_profit) || 0))
+          .slice(0, 4)
+          .map(toCompactTrade);
+        const recentCompact = [...ascTrades].slice(-15).reverse().map(toCompactTrade);
+
+        const customPromptVal = coachPromptInput ? coachPromptInput.value.trim() : "";
 
         const profileData = {
           style: profStyle ? profStyle.value : "Unknown",
@@ -4679,24 +5200,14 @@ document.addEventListener("DOMContentLoaded", () => {
           risk: profRisk ? profRisk.value : "Unknown",
           language: globalLang ? globalLang.value : "de",
           timeframe: aiScopeVal || currentTimeframe,
+          focus_mode: activeCoachFocus,
+          custom_prompt: customPromptVal,
           stats: scopedStats,
-          trades: tradesToAnalyze.map((t) => {
-            const isToday = t.close_time >= todayStartTime;
-            const note =
-              isToday && window.tradeNotesMap && window.tradeNotesMap[t.ticket]
-                ? window.tradeNotesMap[t.ticket]
-                : null;
-            const tradeObj = {
-              symbol: t.symbol,
-              side: t.side,
-              net_profit: t.net_profit,
-              gross_profit: t.gross_profit,
-              open_time: t.open_time,
-              close_time: t.close_time,
-            };
-            if (note) tradeObj.tag = note; // Add as tag/note to prompt AI to look at it
-            return tradeObj;
-          }),
+          sample_trades: {
+            worst_losses: worstLosses,
+            best_wins: bestWins,
+            latest_trades: recentCompact,
+          },
         };
 
         const response = await fetch(`${API_URL}?action=ai_coach`, {
@@ -4714,14 +5225,18 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(data.error || "Failed to get AI analysis.");
         }
 
-        // Format markdown simple
-        let htmlContent = data.analysis
-          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-          .replace(/\n/g, "<br>");
+        const modelBadgeEl = document.getElementById("ai-model-badge");
+        if (modelBadgeEl && data.modelLabel) {
+          modelBadgeEl.innerText = data.modelLabel;
+          if (data.model) modelBadgeEl.title = `Cloudflare Workers AI (${data.model})`;
+        }
+
+        // Safely sanitize & render structured Markdown
+        const htmlContent = renderSafeCoachMarkdown(data.analysis, true);
 
         aiContent.innerHTML = `
-                    <div style="font-size: 0.95rem; line-height: 1.5; color: var(--text-main); margin-bottom: 15px;">${htmlContent}</div>
-                    <button id="save-archive-btn" class="secondary-btn" style="width: 100%; padding: 6px; font-size: 0.85rem;" data-i18n="archive_analysis_btn"><i class="ph ph-floppy-disk"></i> Archive Analysis</button>
+                    ${htmlContent}
+                    <button id="save-archive-btn" class="secondary-btn" style="width: 100%; padding: 8px; font-size: 0.85rem;" data-i18n="archive_analysis_btn"><i class="ph ph-floppy-disk"></i> Archive Analysis</button>
                 `;
         if (globalLang) setLanguage(globalLang.value);
 
@@ -6017,18 +6532,23 @@ function renderWeeklyReport(data, dict) {
   const currentLang = localStorage.getItem("tm_global_lang") || "de";
   window._weeklyReportRegenLeft =
     typeof data.regen_left === "number" ? data.regen_left : 3;
-  const escaped = data.report.replace(
-    /[&<>'"]/g,
-    (tag) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "'": "&#39;",
-        '"': "&quot;",
-      })[tag] || tag,
-  );
-  textEl.innerHTML = escaped.replace(/\n/g, "<br>");
+  textEl.classList.add("weekly-report-formatted");
+  if (typeof window.renderSafeCoachMarkdown === "function") {
+    textEl.innerHTML = window.renderSafeCoachMarkdown(data.report, false);
+  } else {
+    const escaped = data.report.replace(
+      /[&<>'"]/g,
+      (tag) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "'": "&#39;",
+          '"': "&quot;",
+        })[tag] || tag,
+    );
+    textEl.innerHTML = escaped.replace(/\n/g, "<br>");
+  }
 
   if (metaEl) {
     const genDate = data.generated_at

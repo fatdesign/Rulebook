@@ -3562,3 +3562,127 @@ th {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
+
+/* ── Upgraded AI Trading Coach & Weekly Briefing UI ── */
+.coach-model-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #c084fc;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="modern-light"] .coach-model-badge,
+:root[data-theme="figma-ui"] .coach-model-badge {
+  color: #7e22ce;
+  background: rgba(168, 85, 247, 0.1);
+}
+
+.coach-focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.coach-focus-chip {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 999px;
+  border: 1px solid var(--border-dark);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.coach-focus-chip:hover {
+  border-color: rgba(168, 85, 247, 0.6);
+  color: var(--text-main);
+}
+.coach-focus-chip.active {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: #a855f7;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.coach-prompt-wrap {
+  margin-bottom: 10px;
+}
+.coach-prompt-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  border-radius: var(--panel-radius, 8px);
+  border: 1px solid var(--border-dark);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font-family: inherit;
+}
+.coach-prompt-input:focus {
+  outline: none;
+  border-color: #a855f7;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.18);
+}
+
+.coach-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.coach-section {
+  padding: 12px 14px;
+  border-radius: var(--panel-radius, 10px);
+  border: 1px solid var(--border-dark);
+  background: rgba(168, 85, 247, 0.04);
+  line-height: 1.55;
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+.coach-section-title {
+  margin: 0 0 8px 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.01em;
+}
+.coach-section p {
+  margin: 0 0 6px 0;
+}
+.coach-section p:last-child {
+  margin-bottom: 0;
+}
+.coach-list,
+.coach-ol {
+  margin: 4px 0 0 0;
+  padding-left: 20px;
+}
+.coach-list li,
+.coach-ol li {
+  margin-bottom: 6px;
+}
+.coach-list li:last-child,
+.coach-ol li:last-child {
+  margin-bottom: 0;
+}
+.coach-inline-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.84em;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.weekly-report-formatted .coach-list,
+.weekly-report-formatted .coach-ol {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.weekly-report-formatted .coach-list li {
+  margin-bottom: 5px;
+}
+
