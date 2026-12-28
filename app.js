@@ -3623,13 +3623,33 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     }
 
+    const lastFiltered = sortedFiltered[sortedFiltered.length - 1];
+    const endingBalance = Number(lastFiltered.balance_after);
+
     return {
       gainPct: (totalNetProfit / denominator) * 100,
       startingBalance,
+      endingBalance: Number.isFinite(endingBalance) ? endingBalance : null,
       totalDeposits,
       denominator,
       totalNetProfit,
     };
+  }
+
+  function formatGainBasisTooltip(gainStats, curSym) {
+    if (!gainStats || !Number.isFinite(gainStats.startingBalance)) return "";
+    const startStr = `${curSym}${gainStats.startingBalance.toFixed(2)}`;
+    const endStr = Number.isFinite(gainStats.endingBalance)
+      ? ` → ${curSym}${gainStats.endingBalance.toFixed(2)}`
+      : "";
+    const netVal = Number(gainStats.totalNetProfit) || 0;
+    const netStr = `${netVal >= 0 ? "+" : "-"}${curSym}${Math.abs(netVal).toFixed(2)}`;
+    if (gainStats.totalDeposits > 0.005) {
+      const depStr = `${curSym}${gainStats.totalDeposits.toFixed(2)}`;
+      const baseStr = `${curSym}${gainStats.denominator.toFixed(2)}`;
+      return `Start-Balance: ${startStr} + Deposits: ${depStr} (Basis: ${baseStr})${endStr} | Net Profit: ${netStr}`;
+    }
+    return `Start-Balance: ${startStr}${endStr} | Net Profit: ${netStr}`;
   }
 
   function processData(trades, curSym) {
@@ -3751,14 +3771,22 @@ document.addEventListener("DOMContentLoaded", () => {
       window.currentAllTradesIdxMap,
     );
 
+    const gainCardEl = gainEl ? gainEl.closest(".kpi-card") : null;
     if (trades.length === 0) {
       if (gainEl) {
         gainEl.style.color = "";
+        gainEl.removeAttribute("title");
         updateKPI("kpi-gain", "0.00%", true);
       }
+      if (gainCardEl) gainCardEl.removeAttribute("title");
     } else if (gainStats && Number.isFinite(gainStats.gainPct)) {
       const gainPct = gainStats.gainPct;
-      if (gainEl) gainEl.style.color = "";
+      const tip = formatGainBasisTooltip(gainStats, curSym);
+      if (gainEl) {
+        gainEl.style.color = "";
+        if (tip) gainEl.title = tip;
+      }
+      if (gainCardEl && tip) gainCardEl.title = tip;
       updateKPI(
         "kpi-gain",
         `${gainPct >= 0 ? "+" : ""}${gainPct.toFixed(2)}%`,
@@ -3769,6 +3797,8 @@ document.addEventListener("DOMContentLoaded", () => {
       gainEl.innerText = "-%";
       gainEl.className = "kpi-value";
       gainEl.style.color = "var(--text-muted)";
+      gainEl.removeAttribute("title");
+      if (gainCardEl) gainCardEl.removeAttribute("title");
     }
 
     // Update UI
@@ -4301,6 +4331,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       let percentGainDisplay = "-";
       let percentGainColor = "";
+      let percentGainTip = "";
       const allTradesAsc =
         window.currentAllTradesAsc ||
         [...(window.currentAllTrades || trades)].sort(compareTradesAsc);
@@ -4314,6 +4345,7 @@ document.addEventListener("DOMContentLoaded", () => {
         percentGainDisplay = `${pGain > 0 ? "+" : ""}${pGain.toFixed(2)}%`;
         percentGainColor =
           pGain > 0 ? "text-success" : pGain < 0 ? "text-danger" : "";
+        percentGainTip = formatGainBasisTooltip(dayGainStats, curSym);
       }
 
       const pClass =
@@ -4334,7 +4366,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tr.innerHTML = `
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark); color: var(--text-muted);">${dateDisplayHtml}</td>
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark); font-weight: bold;" class="${pClass}">${day.netProfit > 0 ? "+" : ""}${curSym}${day.netProfit.toFixed(2)}</td>
-                <td style="padding: 8px; border-bottom: 1px solid var(--border-dark); font-weight: bold;" class="${percentGainColor}">${percentGainDisplay}</td>
+                <td style="padding: 8px; border-bottom: 1px solid var(--border-dark); font-weight: bold;" class="${percentGainColor}"${percentGainTip ? ` title="${escapeHtmlAttr(percentGainTip)}"` : ""}>${percentGainDisplay}</td>
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark);">${pf.toFixed(2)}</td>
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark);">${day.tradesCount}</td>
                 <td style="padding: 8px; border-bottom: 1px solid var(--border-dark);">${winRate.toFixed(0)}%</td>

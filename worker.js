@@ -1379,7 +1379,7 @@ export default {
           );
 
           const { results: rows } = await env.DB.prepare(
-            "SELECT license_key, symbol, side, net_profit, open_time, close_time FROM trades WHERE close_time >= ?",
+            "SELECT ticket, license_key, symbol, side, net_profit, open_time, close_time FROM trades WHERE close_time >= ?",
           )
             .bind(weekStart)
             .all();
@@ -1403,21 +1403,40 @@ export default {
           function parseTrade(t) {
             const netProfit = parseFloat(t.net_profit) || 0;
             let grossProfit = netProfit;
+            let balanceAfter = null;
             const side = t.side || "";
             if (side.includes("_")) {
               const parts = side.split("_");
               if (parts.length > 2 && !isNaN(parseFloat(parts[2]))) {
                 grossProfit = parseFloat(parts[2]);
               }
+              if (parts.length > 3 && !isNaN(parseFloat(parts[3]))) {
+                const ba = parseFloat(parts[3]);
+                if (ba > 0) balanceAfter = ba;
+              }
             }
-            return { netProfit, commission: netProfit - grossProfit };
+            return { netProfit, commission: netProfit - grossProfit, balanceAfter };
+          }
+
+          function compareTicketsAsc(a, b) {
+            const sa = String(a ?? "").split(".")[0].trim();
+            const sb = String(b ?? "").split(".")[0].trim();
+            if (/^\d+$/.test(sa) && /^\d+$/.test(sb)) {
+              const ba = BigInt(sa);
+              const bb = BigInt(sb);
+              return ba < bb ? -1 : ba > bb ? 1 : 0;
+            }
+            return sa.localeCompare(sb);
           }
 
           const perAccount = {};
           for (const t of rows) {
-            const { netProfit, commission } = parseTrade(t);
+            const normTicket = String(t.ticket ?? "").split(".")[0];
+            const { netProfit, commission, balanceAfter } = parseTrade(t);
             if (!perAccount[t.license_key]) {
               perAccount[t.license_key] = {
+                seenTickets: new Set(),
+                trades: [],
                 netSum: 0,
                 commSum: 0,
                 count: 0,
@@ -1430,6 +1449,16 @@ export default {
               };
             }
             const a = perAccount[t.license_key];
+            if (normTicket && a.seenTickets.has(normTicket)) continue;
+            if (normTicket) a.seenTickets.add(normTicket);
+            a.trades.push({
+              ticket: normTicket,
+              openTime: Number(t.open_time) || Number(t.close_time) || 0,
+              closeTime: Number(t.close_time) || 0,
+              netProfit,
+              absComm: Math.abs(commission),
+              balanceAfter,
+            });
             a.netSum += netProfit;
             a.commSum += Math.abs(commission);
             a.count += 1;
@@ -1503,7 +1532,65 @@ export default {
             u.count += a.count;
             u.netSum += a.netSum;
             const currentBal = balMap[lk];
-            if (currentBal !== undefined && currentBal !== null) {
+            // Compute true weekly basis (starting balance + external deposits) directly
+            // from per-deal balance_after snapshots so mid-week withdrawals don't distort Gain %.
+            let accBasis = null;
+            if (a.trades && a.trades.length > 0) {
+              const sorted = [...a.trades].sort((x, y) =>
+                x.closeTime !== y.closeTime
+                  ? x.closeTime - y.closeTime
+                  : compareTicketsAsc(x.ticket, y.ticket),
+              );
+              if (sorted[0].balanceAfter !== null) {
+                const startBal = parseFloat(
+                  (sorted[0].balanceAfter - sorted[0].netProfit).toFixed(2),
+                );
+                if (startBal > 0) {
+                  const byOpen = [...sorted].sort((x, y) => x.openTime - y.openTime);
+                  let openPtr = 0;
+                  let activeOpenComm = 0;
+                  let prevBalAfter = startBal;
+                  let pendingCommDip = 0;
+                  let deposits = 0;
+                  for (let i = 0; i < sorted.length; i++) {
+                    const tr = sorted[i];
+                    while (openPtr < byOpen.length && byOpen[openPtr].openTime <= tr.closeTime) {
+                      activeOpenComm += byOpen[openPtr].absComm;
+                      openPtr++;
+                    }
+                    activeOpenComm = Math.max(0, activeOpenComm - tr.absComm);
+                    if (tr.balanceAfter !== null) {
+                      const balBefore = parseFloat((tr.balanceAfter - tr.netProfit).toFixed(2));
+                      const diff = parseFloat((balBefore - prevBalAfter).toFixed(2));
+                      if (diff < -0.01) {
+                        if (Math.abs(diff) <= activeOpenComm + 0.05) {
+                          pendingCommDip = parseFloat((pendingCommDip + Math.abs(diff)).toFixed(2));
+                        }
+                      } else if (diff > 0.01) {
+                        let rem = diff;
+                        if (pendingCommDip > 0) {
+                          const abs = Math.min(rem, pendingCommDip);
+                          pendingCommDip = parseFloat((pendingCommDip - abs).toFixed(2));
+                          rem = parseFloat((rem - abs).toFixed(2));
+                        }
+                        if (rem > 0.01 && i > 0 && tr.openTime <= sorted[i - 1].closeTime && rem <= tr.absComm + 0.05) {
+                          rem = 0;
+                        }
+                        if (rem > 0.05) {
+                          deposits = parseFloat((deposits + rem).toFixed(2));
+                        }
+                      }
+                      prevBalAfter = tr.balanceAfter;
+                    }
+                  }
+                  accBasis = startBal + deposits;
+                }
+              }
+            }
+            if (accBasis !== null && accBasis > 0) {
+              u.balanceStart += accBasis;
+              u.hasBalance = true;
+            } else if (currentBal !== undefined && currentBal !== null) {
               u.balanceStart += currentBal - a.netSum;
               u.hasBalance = true;
             }
