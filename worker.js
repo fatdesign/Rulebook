@@ -2124,6 +2124,7 @@ export default {
           id: "@cf/google/gemma-4-26b-a4b-it",
           label: "Gemma 4 26B",
           mode: "chat",
+          extra: { chat_template_kwargs: { enable_thinking: false } },
         },
         {
           id: "@cf/openai/gpt-oss-120b",
@@ -2209,6 +2210,7 @@ export default {
                 ],
                 max_tokens: maxTokens,
                 temperature,
+                ...(model.extra || {}),
               });
             }
             const text = extractWorkersAIText(aiRes);
