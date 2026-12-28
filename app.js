@@ -2433,6 +2433,99 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
+      // Forward pass 2 (chronologically ascending): self-heal stale non-zero burst-close
+      // balance_after snapshots (e.g. when multiple positions close in the same second and
+      // MT5's ACCOUNT_BALANCE lagged behind HistorySelect by 1+ deals during OnTradeTransaction,
+      // creating a transient dip followed immediately by an equal positive jump).
+      const ascForHeal = [...trades].reverse();
+      let bStart = 0;
+      while (bStart < ascForHeal.length) {
+        let bEnd = bStart;
+        while (
+          bEnd + 1 < ascForHeal.length &&
+          Math.abs(
+            (Number(ascForHeal[bEnd + 1].close_time) || 0) -
+              (Number(ascForHeal[bEnd].close_time) || 0),
+          ) <= 10
+        ) {
+          bEnd++;
+        }
+
+        if (bStart > 0) {
+          const prevAnchor = Number(ascForHeal[bStart - 1].balance_after);
+          const burstEndBal = Number(ascForHeal[bEnd].balance_after);
+          if (Number.isFinite(prevAnchor) && prevAnchor > 0) {
+            let burstNet = 0;
+            let burstAbsComm = 0;
+            let hasDiscontinuity = false;
+            let probePrev = prevAnchor;
+
+            for (let k = bStart; k <= bEnd; k++) {
+              const tk = ascForHeal[k];
+              const netP = parseFloat(tk.net_profit || 0);
+              const ba = Number(tk.balance_after);
+              burstNet += netP;
+              burstAbsComm += Math.abs(parseFloat(tk.commission || 0));
+              if (Number.isFinite(ba)) {
+                if (Math.abs(ba - (probePrev + netP)) > 0.25) {
+                  hasDiscontinuity = true;
+                }
+                probePrev = ba;
+              }
+            }
+
+            if (hasDiscontinuity) {
+              const tol = burstAbsComm + 0.1;
+              let healThrough = -1;
+
+              // Case 1: End of burst settled accurately (intermediate trades were shifted)
+              if (
+                bEnd > bStart &&
+                Number.isFinite(burstEndBal) &&
+                burstEndBal > 0 &&
+                Math.abs(burstEndBal - prevAnchor - burstNet) <= tol
+              ) {
+                healThrough = bEnd - 1;
+              } else if (bEnd + 1 < ascForHeal.length) {
+                // Case 2: Entire burst was shifted, next trade's balance_before confirms continuity
+                const nextT = ascForHeal[bEnd + 1];
+                const nextBa = Number(nextT.balance_after);
+                const nextNet = parseFloat(nextT.net_profit || 0);
+                const nextComm = Math.abs(parseFloat(nextT.commission || 0));
+                if (
+                  Number.isFinite(nextBa) &&
+                  nextBa > 0 &&
+                  Math.abs(nextBa - nextNet - prevAnchor - burstNet) <=
+                    tol + nextComm
+                ) {
+                  healThrough = bEnd;
+                }
+              } else if (
+                bEnd === ascForHeal.length - 1 &&
+                Number.isFinite(parseFloat(currentBalance)) &&
+                parseFloat(currentBalance) > 0 &&
+                Math.abs(parseFloat(currentBalance) - prevAnchor - burstNet) <=
+                  tol
+              ) {
+                // Case 3: Latest burst right now was shifted while current_balance has settled
+                healThrough = bEnd;
+              }
+
+              if (healThrough >= bStart) {
+                let cursor = prevAnchor;
+                for (let k = bStart; k <= healThrough; k++) {
+                  const tk = ascForHeal[k];
+                  const netP = parseFloat(tk.net_profit || 0);
+                  cursor = parseFloat((cursor + netP).toFixed(2));
+                  tk.balance_after = cursor;
+                }
+              }
+            }
+          }
+        }
+        bStart = bEnd + 1;
+      }
+
       // Backward pass (chronologically descending): compute balance_before and fill any missing
       // legacy balance_after values from currentBalance.
       let runningBalance = parseFloat(currentBalance);
